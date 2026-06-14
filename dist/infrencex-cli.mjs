@@ -1373,7 +1373,7 @@ var require_react_development = __commonJS({
           }
           return dispatcher.useContext(Context);
         }
-        function useState6(initialState) {
+        function useState7(initialState) {
           var dispatcher = resolveDispatcher();
           return dispatcher.useState(initialState);
         }
@@ -2176,7 +2176,7 @@ var require_react_development = __commonJS({
         exports.useMemo = useMemo3;
         exports.useReducer = useReducer;
         exports.useRef = useRef2;
-        exports.useState = useState6;
+        exports.useState = useState7;
         exports.useSyncExternalStore = useSyncExternalStore;
         exports.useTransition = useTransition;
         exports.version = ReactVersion;
@@ -7868,9 +7868,9 @@ var require_react_reconciler_development = __commonJS({
       module.exports = function $$$reconciler($$$hostConfig) {
         var exports2 = {};
         "use strict";
-        var React15 = require_react();
+        var React16 = require_react();
         var Scheduler = require_scheduler();
-        var ReactSharedInternals = React15.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
+        var ReactSharedInternals = React16.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
         var suppressWarning = false;
         function setSuppressWarning(newSuppressWarning) {
           {
@@ -27359,7 +27359,7 @@ var require_react_jsx_runtime_development = __commonJS({
     if (process.env.NODE_ENV !== "production") {
       (function() {
         "use strict";
-        var React15 = require_react();
+        var React16 = require_react();
         var REACT_ELEMENT_TYPE = Symbol.for("react.element");
         var REACT_PORTAL_TYPE = Symbol.for("react.portal");
         var REACT_FRAGMENT_TYPE = Symbol.for("react.fragment");
@@ -27385,7 +27385,7 @@ var require_react_jsx_runtime_development = __commonJS({
           }
           return null;
         }
-        var ReactSharedInternals = React15.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
+        var ReactSharedInternals = React16.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
         function error(format) {
           {
             {
@@ -28235,11 +28235,11 @@ var require_react_jsx_runtime_development = __commonJS({
             return jsxWithValidation(type, props, key, false);
           }
         }
-        var jsx7 = jsxWithValidationDynamic;
-        var jsxs6 = jsxWithValidationStatic;
+        var jsx8 = jsxWithValidationDynamic;
+        var jsxs7 = jsxWithValidationStatic;
         exports.Fragment = REACT_FRAGMENT_TYPE;
-        exports.jsx = jsx7;
-        exports.jsxs = jsxs6;
+        exports.jsx = jsx8;
+        exports.jsxs = jsxs7;
       })();
     }
   }
@@ -34109,6 +34109,7 @@ var versionCommand = {
 
 // src/commands/auth.ts
 import process15 from "node:process";
+import { spawn } from "node:child_process";
 
 // src/services/auth.ts
 import process14 from "node:process";
@@ -34194,11 +34195,84 @@ async function api(config, route, options = {}, auth = true) {
   return body;
 }
 
+// src/bridge/device.ts
+async function rawFetch(config, route, init) {
+  const response = await fetch(`${String(config.gateway).replace(/\/$/, "")}${route}`, {
+    ...init,
+    signal: AbortSignal.timeout(3e4)
+  });
+  const text = await response.text();
+  let body = {};
+  try {
+    body = text ? JSON.parse(text) : {};
+  } catch {
+    body = { error: { message: text || `HTTP ${response.status}` } };
+  }
+  if (!response.ok) {
+    const error = new Error(body.error?.message ?? `HTTP ${response.status}`);
+    error.status = response.status;
+    throw error;
+  }
+  return body;
+}
+async function startDeviceLogin(config) {
+  const result = await rawFetch(config, "/api/cli/device", { method: "POST" });
+  return result.data;
+}
+async function pollDeviceLogin(config, code) {
+  const result = await rawFetch(config, `/api/cli/device/poll/${encodeURIComponent(code)}`);
+  return result.data;
+}
+
 // src/commands/auth.ts
+function openInBrowser(url) {
+  const opener = process15.platform === "darwin" ? "open" : process15.platform === "win32" ? "cmd" : "xdg-open";
+  const args = process15.platform === "win32" ? ["/c", "start", "", url] : [url];
+  try {
+    const child = spawn(opener, args, { detached: true, stdio: "ignore", windowsHide: true });
+    child.unref();
+  } catch {
+  }
+}
+async function deviceFlow(config, withSecretSave) {
+  const start = await startDeviceLogin(config);
+  console.log("");
+  console.log(`Open this URL in your browser to approve sign-in:`);
+  console.log(`  ${start.approveUrl}`);
+  console.log("");
+  console.log(`Verification code: ${start.userCode}`);
+  console.log(`(opening browser automatically, or paste the URL)`);
+  openInBrowser(start.approveUrl);
+  const intervalMs = 2e3;
+  const deadline = Date.now() + start.expiresIn * 1e3;
+  process15.stderr.write("waiting for approval");
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, intervalMs));
+    process15.stderr.write(".");
+    const result = await pollDeviceLogin(config, start.code).catch(() => null);
+    if (!result) continue;
+    if (result.status === "approved" && result.apiKey?.secret) {
+      process15.stderr.write("\n");
+      await withSecretSave(result.apiKey.secret);
+      console.log(`Logged in as ${result.apiKey.name}.`);
+      return;
+    }
+    if (result.status === "denied") {
+      process15.stderr.write("\n");
+      throw new Error("Sign-in was denied in the browser.");
+    }
+    if (result.status === "expired") {
+      process15.stderr.write("\n");
+      throw new Error("Verification code expired. Run `infrencex login` again.");
+    }
+  }
+  process15.stderr.write("\n");
+  throw new Error("Verification timed out. Run `infrencex login` again.");
+}
 var loginCommand = {
   name: "login",
-  description: "Log in with an ix_live_ API key.",
-  usage: "infrencex login --with-api-key | infrencex login status",
+  description: "Sign in via the browser (default) or paste an ix_live_ key with --with-api-key.",
+  usage: "infrencex login [--with-api-key | status]",
   async run(ctx) {
     if (ctx.positional[1] === "status") {
       const apiKey = await getApiKey();
@@ -34211,21 +34285,24 @@ Gateway: ${ctx.config.gateway}`);
         return console.log(`Cached key is not valid: ${error.message}`);
       }
     }
-    if (!ctx.options.with_api_key && !ctx.interactive) {
-      throw new Error("Use `infrencex login --with-api-key` and provide an ix_live_ key.");
+    if (ctx.options.with_api_key) {
+      const key = await readSecret("InfrenceX API key: ");
+      if (!key.startsWith("ix_live_")) throw new Error("Expected an InfrenceX platform key beginning with ix_live_.");
+      const previous = process15.env.INFRENCEX_API_KEY;
+      process15.env.INFRENCEX_API_KEY = key;
+      try {
+        const result = await api(ctx.config, "/v1/key");
+        await saveApiKey(key, ctx.config.gateway);
+        console.log(`Logged in as ${result.data.name} (${result.data.prefix}).`);
+      } finally {
+        if (previous === void 0) delete process15.env.INFRENCEX_API_KEY;
+        else process15.env.INFRENCEX_API_KEY = previous;
+      }
+      return;
     }
-    const key = await readSecret("InfrenceX API key: ");
-    if (!key.startsWith("ix_live_")) throw new Error("Expected an InfrenceX platform key beginning with ix_live_.");
-    const previous = process15.env.INFRENCEX_API_KEY;
-    process15.env.INFRENCEX_API_KEY = key;
-    try {
-      const result = await api(ctx.config, "/v1/key");
-      await saveApiKey(key, ctx.config.gateway);
-      console.log(`Logged in as ${result.data.name} (${result.data.prefix}).`);
-    } finally {
-      if (previous === void 0) delete process15.env.INFRENCEX_API_KEY;
-      else process15.env.INFRENCEX_API_KEY = previous;
-    }
+    await deviceFlow(ctx.config, async (secret) => {
+      await saveApiKey(secret, ctx.config.gateway);
+    });
   }
 };
 var logoutCommand = {
@@ -34792,6 +34869,30 @@ async function saveSession(session) {
 `, { mode: 384 });
   await chmod2(file, 384);
 }
+async function listLocalSessions(limit = 50) {
+  await ensureHome();
+  const entries = await readdir2(SESSION_DIR, { withFileTypes: true });
+  const items = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
+    const target = path4.join(SESSION_DIR, entry.name);
+    try {
+      const raw = await readFile3(target, "utf8");
+      const data = JSON.parse(raw);
+      items.push({
+        id: data.id,
+        file: target,
+        workspace: data.workspace,
+        model: data.model,
+        messages: data.messages?.length ?? 0,
+        updated_at: data.updated_at
+      });
+    } catch {
+    }
+  }
+  items.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+  return items.slice(0, limit);
+}
 async function loadSession(id, workspace) {
   await ensureHome();
   let file;
@@ -34981,7 +35082,7 @@ var readFileTool = {
 
 // src/services/sandbox.ts
 import { access } from "node:fs/promises";
-import { spawn } from "node:child_process";
+import { spawn as spawn2 } from "node:child_process";
 import process18 from "node:process";
 function commandNeedsEscalation(command) {
   return /(^|\s)(sudo|ssh|scp|curl|wget|nc|ncat|telnet)\b|git\s+(push|pull|fetch)\b|npm\s+(install|publish)\b|pnpm\s+(install|publish)\b|yarn\s+(add|install|publish)\b|pip\s+install\b|cargo\s+install\b|>\s*\/|\/dev\/|\/proc\/|\/sys\//i.test(command);
@@ -34991,7 +35092,7 @@ function commandLooksDangerous(command) {
 }
 async function runProcess(command, args, options) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, {
+    const child = spawn2(command, args, {
       cwd: options.cwd,
       env: { ...process18.env, NO_COLOR: "1" },
       shell: false,
@@ -35974,7 +36075,7 @@ ${trimOutput(output)}` }
 }
 
 // src/components/App.tsx
-var import_react26 = __toESM(require_react(), 1);
+var import_react27 = __toESM(require_react(), 1);
 
 // src/components/StatusBar.tsx
 init_themes();
@@ -36107,25 +36208,65 @@ var Input = ({ disabled, onSubmit }) => {
   ] });
 };
 
-// src/components/App.tsx
+// src/components/dialogs/SelectDialog.tsx
+var import_react26 = __toESM(require_react(), 1);
+init_themes();
 var import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
+var SelectDialog = ({ title, options, onSelect, onCancel }) => {
+  const theme = getTheme();
+  const [index, setIndex] = (0, import_react26.useState)(0);
+  use_input_default((input, key) => {
+    if (key.escape) onCancel();
+    if (key.upArrow) setIndex((prev) => Math.max(0, prev - 1));
+    if (key.downArrow) setIndex((prev) => Math.min(options.length - 1, prev + 1));
+    if (key.return) onSelect(options[index].value);
+    const numeric = Number(input);
+    if (Number.isInteger(numeric) && numeric >= 1 && numeric <= options.length) {
+      onSelect(options[numeric - 1].value);
+    }
+  });
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", borderStyle: "round", borderColor: theme.accent, paddingX: 1, marginY: 1, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Text, { color: theme.accent, bold: true, children: title }),
+    options.map((option, i) => /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { color: i === index ? theme.accent : void 0, children: [
+        i === index ? "\u203A " : "  ",
+        i + 1,
+        ". ",
+        option.label
+      ] }),
+      option.description ? /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { dimColor: true, children: [
+        "  \xB7  ",
+        option.description
+      ] }) : null
+    ] }, option.value)),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Box_default, { marginTop: 1, children: /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Text, { dimColor: true, children: [
+      "[\u2191/\u2193] move  [enter] select  [1-",
+      options.length,
+      "] jump  [esc] cancel"
+    ] }) })
+  ] });
+};
+
+// src/components/App.tsx
+var import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
 var App2 = ({ config, initialSession, initialPrompt }) => {
   const { exit } = use_app_default();
-  const [session, setSession] = (0, import_react26.useState)(initialSession);
-  const [events, setEvents] = (0, import_react26.useState)([
-    { type: "info", text: `InfrenceX CLI ready. Type /help for commands. Ctrl+C to exit.` }
+  const [session, setSession] = (0, import_react27.useState)(initialSession);
+  const [events, setEvents] = (0, import_react27.useState)([
+    { type: "info", text: `InfrenceX CLI ready. /help for commands, /model to pick a model, /resume to switch sessions. Ctrl+C to exit.` }
   ]);
-  const [busy, setBusy] = (0, import_react26.useState)(false);
-  const [status, setStatus] = (0, import_react26.useState)("idle");
-  const configRef = (0, import_react26.useRef)(config);
-  const sessionRef = (0, import_react26.useRef)(session);
-  (0, import_react26.useEffect)(() => {
+  const [busy, setBusy] = (0, import_react27.useState)(false);
+  const [status, setStatus] = (0, import_react27.useState)("idle");
+  const [picker, setPicker] = (0, import_react27.useState)(null);
+  const configRef = (0, import_react27.useRef)(config);
+  const sessionRef = (0, import_react27.useRef)(session);
+  (0, import_react27.useEffect)(() => {
     configRef.current = config;
   }, [config]);
-  (0, import_react26.useEffect)(() => {
+  (0, import_react27.useEffect)(() => {
     sessionRef.current = session;
   }, [session]);
-  (0, import_react26.useEffect)(() => {
+  (0, import_react27.useEffect)(() => {
     (async () => {
       try {
         await selectUsableModel(configRef.current);
@@ -36137,6 +36278,7 @@ var App2 = ({ config, initialSession, initialPrompt }) => {
     })();
   }, []);
   use_input_default((input, key) => {
+    if (picker) return;
     if (key.ctrl && input === "c") exit();
   });
   function emit(event) {
@@ -36145,9 +36287,86 @@ var App2 = ({ config, initialSession, initialPrompt }) => {
     if (event.type === "assistant") setStatus("idle");
     if (event.type === "error") setStatus("error");
   }
+  async function openModelPicker() {
+    try {
+      const allocation = await allocatedModels(configRef.current);
+      const options = allocation.models.filter((entry) => entry.live).map((entry) => ({
+        value: entry.id,
+        label: `${entry.id === configRef.current.model ? "\u25CF " : "  "}${entry.id}`,
+        description: `${entry.taskType} \xB7 $${entry.outputPrice ?? "?"}/1M out \xB7 ${entry.sellers} sellers`
+      }));
+      const offline = allocation.models.filter((entry) => !entry.live);
+      for (const entry of offline) {
+        options.push({ value: entry.id, label: `  ${entry.id} (offline)`, description: entry.taskType });
+      }
+      if (!options.length) {
+        emit({ type: "info", text: "no models allocated to this key" });
+        return;
+      }
+      setPicker({ kind: "model", title: "Pick a model (\u2191\u2193 enter, or number)", options });
+    } catch (error) {
+      emit({ type: "error", text: `model picker: ${error.message}` });
+    }
+  }
+  async function openResumePicker() {
+    try {
+      const sessions = await listLocalSessions(40);
+      if (!sessions.length) {
+        emit({ type: "info", text: "no saved sessions" });
+        return;
+      }
+      const options = sessions.map((item) => ({
+        value: item.id,
+        label: `${item.id.slice(0, 8)} \xB7 ${item.model}`,
+        description: `${item.messages} msgs \xB7 ${item.workspace.split("/").slice(-2).join("/")} \xB7 ${item.updated_at?.slice(0, 19)}`
+      }));
+      setPicker({ kind: "resume", title: "Resume a session (\u2191\u2193 enter, or number)", options });
+    } catch (error) {
+      emit({ type: "error", text: `resume picker: ${error.message}` });
+    }
+  }
+  async function handlePickerSelect(value) {
+    const kind = picker?.kind;
+    setPicker(null);
+    if (kind === "model") {
+      configRef.current.model = value;
+      setSession((prev) => ({ ...prev, model: value }));
+      emit({ type: "info", text: `model set to ${value}` });
+    } else if (kind === "resume") {
+      try {
+        const next = await loadSession(value, configRef.current.workspace);
+        sessionRef.current = next;
+        setSession(next);
+        configRef.current.model = next.model;
+        setEvents([{ type: "info", text: `resumed session ${value} (${next.messages.length} messages)` }]);
+      } catch (error) {
+        emit({ type: "error", text: `resume: ${error.message}` });
+      }
+    }
+  }
   async function handleSlash(raw) {
     const [head, ...restParts] = raw.slice(1).split(/\s+/);
     if (!head) return false;
+    if (head === "model" && restParts.length === 0) {
+      await openModelPicker();
+      return true;
+    }
+    if (head === "resume") {
+      if (restParts.length === 0) {
+        await openResumePicker();
+        return true;
+      }
+      try {
+        const next = await loadSession(restParts[0], configRef.current.workspace);
+        sessionRef.current = next;
+        setSession(next);
+        configRef.current.model = next.model;
+        setEvents([{ type: "info", text: `resumed session ${restParts[0]} (${next.messages.length} messages)` }]);
+      } catch (error) {
+        emit({ type: "error", text: `resume: ${error.message}` });
+      }
+      return true;
+    }
     const command = findCommand(head);
     if (!command) {
       emit({ type: "error", text: `unknown command: /${head}` });
@@ -36210,15 +36429,23 @@ var App2 = ({ config, initialSession, initialPrompt }) => {
       setStatus("idle");
     }
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(StatusBar, { config: configRef.current, session, status }),
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(History, { events }),
-    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Input, { disabled: busy, onSubmit: handleSubmit })
+  return /* @__PURE__ */ (0, import_jsx_runtime6.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(StatusBar, { config: configRef.current, session, status }),
+    /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(History, { events }),
+    picker ? /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(
+      SelectDialog,
+      {
+        title: picker.title,
+        options: picker.options,
+        onSelect: handlePickerSelect,
+        onCancel: () => setPicker(null)
+      }
+    ) : /* @__PURE__ */ (0, import_jsx_runtime6.jsx)(Input, { disabled: busy, onSubmit: handleSubmit })
   ] });
 };
 
 // src/main.tsx
-var import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime7 = __toESM(require_jsx_runtime(), 1);
 async function bootstrapExtensions(workspace) {
   const [skills, plugins] = await Promise.all([loadSkills(workspace), loadPlugins()]);
   for (const command of skillsToCommands(skills)) registerCommand(command);
@@ -36247,7 +36474,7 @@ async function startInteractive(initialPrompt, options, resume) {
   const session = resume ? await loadSession(resume === "--last" ? "--last" : resume, config.workspace) : await createSession(config, toolNames());
   if (resume) config.model = (options.model ? String(options.model) : session.model) ?? config.model;
   if (!resume) await saveSession(session);
-  const { waitUntilExit } = render_default(/* @__PURE__ */ (0, import_jsx_runtime6.jsx)(App2, { config, initialSession: session, initialPrompt: initialPrompt || void 0 }));
+  const { waitUntilExit } = render_default(/* @__PURE__ */ (0, import_jsx_runtime7.jsx)(App2, { config, initialSession: session, initialPrompt: initialPrompt || void 0 }));
   await waitUntilExit();
 }
 async function main(argv = process19.argv.slice(2)) {

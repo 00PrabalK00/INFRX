@@ -73,6 +73,41 @@ export async function saveSession(session: Session): Promise<void> {
   await chmod(file, 0o600);
 }
 
+export interface LocalSessionMeta {
+  id: string;
+  file: string;
+  workspace: string;
+  model: string;
+  messages: number;
+  updated_at: string;
+}
+
+export async function listLocalSessions(limit = 50): Promise<LocalSessionMeta[]> {
+  await ensureHome();
+  const entries = await readdir(SESSION_DIR, { withFileTypes: true });
+  const items: LocalSessionMeta[] = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
+    const target = path.join(SESSION_DIR, entry.name);
+    try {
+      const raw = await readFile(target, "utf8");
+      const data = JSON.parse(raw) as Session;
+      items.push({
+        id: data.id,
+        file: target,
+        workspace: data.workspace,
+        model: data.model,
+        messages: data.messages?.length ?? 0,
+        updated_at: data.updated_at,
+      });
+    } catch {
+      // skip corrupt
+    }
+  }
+  items.sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at)));
+  return items.slice(0, limit);
+}
+
 export async function loadSession(id: string | undefined, workspace?: string): Promise<Session> {
   await ensureHome();
   let file: string | undefined;
