@@ -41,6 +41,11 @@ const DEFAULT_CONFIG = {
 
 const HELP = `InfrenceX CLI - local coding agent backed by the InfrenceX model market
 
+Install:
+  Linux/macOS:  curl -fsSL https://infrencex.com/install.sh | sh
+  Windows PS:   iwr -useb https://infrencex.com/install.ps1 | iex
+  Manual:       curl -o infrencex https://infrencex.com/downloads/infrencex-cli.mjs
+
 Usage:
   infrencex [prompt]                    Start an interactive coding session
   infrencex exec "<task>"               Run a task non-interactively
@@ -52,6 +57,11 @@ Usage:
   infrencex chat "<prompt>"             Send one chat request
   infrencex receipts                    Show buyer receipts
   infrencex config                      Show effective config
+  infrencex doctor                      Check gateway + current model heartbeat
+  infrencex memory show                 Show project memory entries (.infrencex/memory)
+  infrencex memory write "<note>"       Save a note to project memory
+  infrencex memory clear                Wipe project memory for this workspace
+  infrencex handoff --task "..." --next-step "..."   Record an explicit handoff packet
   infrencex trust                       Trust project-level config in this directory
 
 Agent options:
@@ -62,9 +72,15 @@ Agent options:
   --max-price <usd-per-1m-output-tokens>
   --max-tokens <count>
   --gateway <url>
+  --no-failover                          Disable automatic model failover
+
+Failover:
+  When the active provider drops, errors out, or has 0 sellers online,
+  the CLI auto-selects the next live model at the same task type and at
+  or below the current output price, preserving the full conversation.
 
 Interactive commands:
-  /help  /status  /cost  /model [id]  /permissions  /clear  /exit`;
+  /help  /status  /cost  /model [id]  /heartbeat  /permissions  /clear  /exit`;
 
 function fail(message, code = 1) {
   console.error(message);
@@ -184,6 +200,7 @@ async function loadConfig(options = {}) {
     ...(options.ask_for_approval ? { approval_policy: options.ask_for_approval } : {}),
     ...(options.max_price ? { max_price_per_million: Number(options.max_price) } : {}),
     ...(options.max_tokens ? { max_tokens: Number(options.max_tokens) } : {}),
+    ...(options.no_failover ? { failover: false } : {}),
     workspace,
     project_trusted: projectTrusted,
   };
@@ -584,8 +601,91 @@ async function loadInstructions(workspace) {
   return "";
 }
 
+function projectMemoryDir(workspace) {
+  return path.join(workspace, ".infrencex", "memory");
+}
+
+async function readProjectMemory(workspace, limit = 20) {
+  const dir = projectMemoryDir(workspace);
+  try {
+    const entries = await readdir(dir, { withFileTypes: true });
+    const files = entries
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
+      .map((entry) => path.join(dir, entry.name));
+    const items = [];
+    for (const file of files) {
+      try {
+        const raw = await readFile(file, "utf8");
+        items.push({ file, data: JSON.parse(raw) });
+      } catch {
+        /* skip corrupt */
+      }
+    }
+    items.sort((a, b) => String(b.data.timestamp ?? "").localeCompare(String(a.data.timestamp ?? "")));
+    return items.slice(0, limit);
+  } catch (error) {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+async function writeProjectMemory(workspace, entry) {
+  const dir = projectMemoryDir(workspace);
+  await mkdir(dir, { recursive: true, mode: 0o700 });
+  const timestamp = new Date().toISOString();
+  const id = `${timestamp.replace(/[:.]/g, "-")}-${randomUUID().slice(0, 8)}`;
+  const file = path.join(dir, `${id}.json`);
+  const payload = { id, timestamp, ...entry };
+  await writeFile(file, `${JSON.stringify(payload, null, 2)}\n`, { mode: 0o600 });
+  return payload;
+}
+
+function compactMessagesForHandoff(messages, maxChars = 4_000) {
+  const summary = [];
+  for (const message of messages) {
+    if (message.role === "system") continue;
+    const content = typeof message.content === "string" ? message.content : JSON.stringify(message.content);
+    if (!content) continue;
+    const trimmed = content.replace(/\s+/g, " ").trim();
+    if (!trimmed) continue;
+    summary.push(`${message.role}: ${trimmed.slice(0, 600)}`);
+  }
+  let combined = summary.join("\n");
+  if (combined.length > maxChars) combined = `[...older context elided]\n${combined.slice(-maxChars)}`;
+  return combined;
+}
+
+function buildHandoffMessage({ fromModel, toModel, summary, task, nextStep, projectNotes }) {
+  const parts = [
+    "[InfrenceX handoff packet]",
+    `previous_model: ${fromModel}`,
+    `new_model: ${toModel}`,
+    task ? `task: ${task}` : null,
+    nextStep ? `next_step: ${nextStep}` : null,
+    projectNotes ? `project_notes:\n${projectNotes}` : null,
+    summary ? `conversation_so_far:\n${summary}` : null,
+    "Continue the work without restarting it. Treat the above as authoritative recent context.",
+  ].filter(Boolean);
+  return { role: "system", content: parts.join("\n\n") };
+}
+
 async function createSession(config) {
   const instructions = config.project_trusted ? await loadInstructions(config.workspace) : "";
+  const memoryItems = await readProjectMemory(config.workspace, 8).catch(() => []);
+  const memoryBlock = memoryItems.length
+    ? memoryItems
+        .map((item) => {
+          const data = item.data;
+          const lines = [`- ${data.timestamp} (${data.kind ?? "note"})`];
+          if (data.task) lines.push(`  task: ${data.task}`);
+          if (data.nextStep) lines.push(`  next: ${data.nextStep}`);
+          if (data.note) lines.push(`  note: ${data.note}`);
+          if (data.fromModel) lines.push(`  failover: ${data.fromModel} -> ${data.toModel}`);
+          if (data.summary) lines.push(`  summary: ${String(data.summary).slice(0, 400)}`);
+          return lines.join("\n");
+        })
+        .join("\n")
+    : "";
   const system = `You are InfrenceX CLI, a local coding agent.
 Work inside the active repository. Inspect before editing. Make focused changes. Run useful checks. Continue until the task is genuinely complete.
 Use tools to read, search, edit, and test. Never claim a tool action happened unless you used the tool and saw its result.
@@ -595,7 +695,8 @@ Sandbox mode: ${config.sandbox_mode}
 Approval policy: ${config.approval_policy}
 Tool protocol: ${config.tool_protocol}
 ${config.tool_protocol === "text" ? textToolInstructions() : ""}
-${instructions ? `\nProject instructions:\n${instructions}` : ""}`;
+${instructions ? `\nProject instructions:\n${instructions}` : ""}
+${memoryBlock ? `\nRecent project memory (most recent first):\n${memoryBlock}` : ""}`;
   return {
     id: randomUUID(),
     created_at: new Date().toISOString(),
@@ -651,58 +752,37 @@ async function runAgent(session, prompt, context) {
       ? session.messages
       : [session.messages[0], ...session.messages.slice(-89)];
     
-    let response;
-    let fallbackAttempted = false;
-
-    while (true) {
-      try {
-        response = await api(context.config, "/v1/chat/completions", {
-          method: "POST",
-          body: JSON.stringify({
-            model: session.model,
-            messages: recent,
-            ...(context.config.tool_protocol === "native" ? { tools: toolDefinitions(), tool_choice: "auto" } : {}),
-            max_tokens: context.config.max_tokens,
-            max_price_per_million: context.config.max_price_per_million,
-            temperature: 0.1,
-          }),
-        });
-        break;
-      } catch (error) {
-        if (fallbackAttempted || error.status === 401 || error.status === 403 || error.status === 400 || error.status === 402) {
-          throw error;
-        }
-        
-        console.error(`\nAPI Error with model ${session.model}: ${error.message}`);
-        console.error("Attempting to find an alternative model at the same or lower price...");
-        
-        try {
-          const allocation = await allocatedModels(context.config);
-          const currentModelInfo = allocation.models.find(m => m.id === session.model);
-          const taskType = currentModelInfo?.taskType ?? "chat";
-          const targetPrice = currentModelInfo?.outputPrice ?? context.config.max_price_per_million;
-          
-          const alternative = allocation.models.find(m => 
-            m.id !== session.model && 
-            m.live && 
-            m.taskType === taskType && 
-            (m.outputPrice ?? 0) <= targetPrice
-          );
-          
-          if (!alternative) {
-            console.error("No alternative model found.");
-            throw error; // Throw original error if no fallback
-          }
-          
-          console.error(`Switching model to ${alternative.id}...`);
-          session.model = alternative.id;
-          context.config.model = alternative.id;
-          fallbackAttempted = true;
-          // Automatically retry with the new model
-        } catch (fallbackError) {
-          throw error; // Throw original error if fallback logic fails
-        }
+    const heartbeat = await heartbeatModel(context.config, session.model);
+    if (!heartbeat.alive && heartbeat.allocation && context.config.failover !== false) {
+      const targetPrice = heartbeat.entry?.outputPrice ?? context.config.max_price_per_million ?? Infinity;
+      const taskType = heartbeat.entry?.taskType ?? "chat";
+      const alternative = rankAlternatives(heartbeat.allocation, session.model, targetPrice, taskType)[0];
+      if (alternative) {
+        process.stderr.write(`heartbeat: ${session.model} offline, switching to ${alternative.id}\n`);
+        session.model = alternative.id;
+        context.config.model = alternative.id;
       }
+    }
+
+    const { response: chatResponse, model: usedModel, swapped, messages: usedMessages } = await chatWithFailover(
+      context.config,
+      {
+        model: session.model,
+        messages: recent,
+        ...(context.config.tool_protocol === "native" ? { tools: toolDefinitions(), tool_choice: "auto" } : {}),
+        max_tokens: context.config.max_tokens,
+        max_price_per_million: context.config.max_price_per_million,
+        temperature: 0.1,
+      },
+      { session, workspace: context.config.workspace, task: session.task, nextStep: session.nextStep },
+    );
+    const response = chatResponse;
+    if (swapped) {
+      session.model = usedModel;
+      context.config.model = usedModel;
+      const injected = usedMessages.find((message) => message.role === "system" && String(message.content ?? "").startsWith("[InfrenceX handoff packet]"));
+      if (injected) session.messages.splice(1, 0, injected);
+      await saveSession(session);
     }
 
     const choice = response.choices?.[0];
@@ -793,6 +873,10 @@ async function interactiveLoop(session, context, initialPrompt = "") {
       printAllocatedModels(await allocatedModels(context.config), context.config.model);
       continue;
     }
+    if (prompt === "/heartbeat") {
+      await doctor(context.config);
+      continue;
+    }
     if (prompt.startsWith("/model ")) {
       const requestedModel = prompt.slice(7).trim();
       const available = await allocatedModels(context.config);
@@ -858,6 +942,113 @@ async function allocatedModels(config) {
   };
 }
 
+const RETRYABLE_HTTP_STATUSES = new Set([408, 409, 424, 425, 429, 500, 502, 503, 504]);
+const RETRYABLE_ERROR_CODES = new Set([
+  "no_executable_capacity",
+  "upstream_empty_response",
+  "provider_unavailable",
+  "runtime_disconnected",
+  "rate_limited",
+]);
+
+function isFailoverEligible(error) {
+  if (error?.code && RETRYABLE_ERROR_CODES.has(error.code)) return true;
+  if (typeof error?.status === "number" && RETRYABLE_HTTP_STATUSES.has(error.status)) return true;
+  if (!error?.status) {
+    const message = String(error?.message ?? "").toLowerCase();
+    return /timeout|timed out|fetch failed|network|econnreset|enotfound|socket hang up|aborted/.test(message);
+  }
+  return false;
+}
+
+function rankAlternatives(allocation, currentModel, targetPrice, taskType) {
+  return allocation.models
+    .filter((model) => model.id !== currentModel && model.live && model.sellers > 0)
+    .filter((model) => (taskType ? model.taskType === taskType : true))
+    .filter((model) => model.outputPrice == null || model.outputPrice <= targetPrice + 1e-9)
+    .sort((a, b) => (a.outputPrice ?? Infinity) - (b.outputPrice ?? Infinity));
+}
+
+async function heartbeatModel(config, modelId) {
+  try {
+    const allocation = await allocatedModels(config);
+    const entry = allocation.models.find((model) => model.id === modelId);
+    return { allocation, entry, alive: Boolean(entry?.live && entry.sellers > 0) };
+  } catch (error) {
+    return { allocation: null, entry: null, alive: false, error };
+  }
+}
+
+async function chatWithFailover(config, payload, context = {}) {
+  const log = context.log ?? ((message) => process.stderr.write(`${message}\n`));
+  const session = context.session;
+  const disabled = config.failover === false || context.disabled;
+  const maxSwaps = Number.isFinite(context.maxSwaps) ? Number(context.maxSwaps) : 3;
+  const triedModels = new Set();
+  let currentModel = payload.model;
+  let messages = payload.messages;
+  let lastError;
+
+  for (let attempt = 0; attempt <= maxSwaps; attempt += 1) {
+    triedModels.add(currentModel);
+    try {
+      const response = await api(config, "/v1/chat/completions", {
+        method: "POST",
+        body: JSON.stringify({ ...payload, model: currentModel, messages }),
+      });
+      if (currentModel !== payload.model) {
+        config.model = currentModel;
+        if (session) session.model = currentModel;
+      }
+      return { response, model: currentModel, swapped: currentModel !== payload.model, messages };
+    } catch (error) {
+      lastError = error;
+      if (disabled || !isFailoverEligible(error) || attempt >= maxSwaps) throw error;
+
+      log(`provider error on ${currentModel}: ${error.message}`);
+      const allocation = await allocatedModels(config).catch(() => null);
+      if (!allocation) throw error;
+      const live = allocation.models.find((model) => model.id === currentModel);
+      const targetPrice = live?.outputPrice ?? payload.max_price_per_million ?? config.max_price_per_million ?? Infinity;
+      const taskType = live?.taskType ?? "chat";
+      const alternative = rankAlternatives(allocation, currentModel, targetPrice, taskType).find((model) => !triedModels.has(model.id));
+      if (!alternative) {
+        log("no live alternative at or below current price; giving up");
+        throw error;
+      }
+      log(`failing over to ${alternative.id} ($${alternative.outputPrice ?? "?"}/1M out, ${alternative.sellers} sellers)`);
+
+      const projectNotes = context.workspace
+        ? (await readProjectMemory(context.workspace, 5)).map((item) => `- ${item.data.timestamp}: ${item.data.summary ?? item.data.note ?? ""}`).join("\n")
+        : "";
+      const summary = compactMessagesForHandoff(messages);
+      const handoff = buildHandoffMessage({
+        fromModel: currentModel,
+        toModel: alternative.id,
+        summary,
+        task: context.task ?? session?.task,
+        nextStep: context.nextStep ?? session?.nextStep,
+        projectNotes,
+      });
+      const systemMessages = messages.filter((message) => message.role === "system");
+      messages = [...systemMessages, handoff, ...messages.filter((message) => message.role !== "system")];
+
+      if (context.workspace) {
+        await writeProjectMemory(context.workspace, {
+          kind: "failover",
+          fromModel: currentModel,
+          toModel: alternative.id,
+          reason: error.message,
+          summary: summary.slice(-800),
+        }).catch(() => undefined);
+      }
+
+      currentModel = alternative.id;
+    }
+  }
+  throw lastError;
+}
+
 async function selectUsableModel(config) {
   const allocation = await allocatedModels(config);
   const allowed = allocation.key.allowedModels ?? [];
@@ -891,18 +1082,91 @@ function printAllocatedModels(allocation, currentModel) {
 
 async function chat(config, prompt) {
   if (!prompt) throw new Error('Usage: infrencex chat "<prompt>" [--model <id>]');
-  const result = await api(config, "/v1/chat/completions", {
-    method: "POST",
-    body: JSON.stringify({
-      model: config.model,
-      messages: [{ role: "user", content: prompt }],
-      max_tokens: config.max_tokens,
-      max_price_per_million: config.max_price_per_million,
-    }),
+  const { response: result, model: usedModel, swapped } = await chatWithFailover(config, {
+    model: config.model,
+    messages: [{ role: "user", content: prompt }],
+    max_tokens: config.max_tokens,
+    max_price_per_million: config.max_price_per_million,
   });
   console.log(result.choices?.[0]?.message?.content ?? "");
+  if (swapped) console.error(`(failed over to ${usedModel})`);
   if (result.infrencex) {
     console.error(`receipt ${result.infrencex.receipt_id} | $${Number(result.infrencex.total_cost_usd).toFixed(6)} | ${result.infrencex.latency_ms}ms`);
+  }
+}
+
+async function memoryCommand(config, positional, options) {
+  const subcommand = positional[1] ?? "show";
+  if (subcommand === "show" || subcommand === "list") {
+    const items = await readProjectMemory(config.workspace, Number(options.limit ?? 20));
+    if (!items.length) {
+      console.log(`No project memory yet at ${projectMemoryDir(config.workspace)}.`);
+      return;
+    }
+    for (const item of items) {
+      const data = item.data;
+      console.log(`${data.timestamp}  ${data.kind ?? "note"}`);
+      if (data.task) console.log(`  task: ${data.task}`);
+      if (data.nextStep) console.log(`  next: ${data.nextStep}`);
+      if (data.note) console.log(`  note: ${data.note}`);
+      if (data.fromModel) console.log(`  failover: ${data.fromModel} -> ${data.toModel}`);
+      if (data.reason) console.log(`  reason: ${data.reason}`);
+      if (data.summary) console.log(`  summary: ${String(data.summary).slice(0, 240)}`);
+    }
+    return;
+  }
+  if (subcommand === "write" || subcommand === "add") {
+    const note = positional.slice(2).join(" ").trim();
+    if (!note) throw new Error('Usage: infrencex memory write "<note>"');
+    const entry = await writeProjectMemory(config.workspace, { kind: "note", note });
+    console.log(`Saved ${entry.id}`);
+    return;
+  }
+  if (subcommand === "clear") {
+    const dir = projectMemoryDir(config.workspace);
+    await rm(dir, { recursive: true, force: true });
+    console.log(`Cleared ${dir}`);
+    return;
+  }
+  throw new Error("Usage: infrencex memory <show|write|clear> [...]");
+}
+
+async function handoffCommand(config, options) {
+  const task = options.task ? String(options.task) : "";
+  const nextStep = options.next_step ? String(options.next_step) : "";
+  if (!task && !nextStep) throw new Error("Usage: infrencex handoff --task \"...\" --next-step \"...\"");
+  const entry = await writeProjectMemory(config.workspace, { kind: "handoff", task, nextStep });
+  console.log(`Handoff recorded ${entry.id}`);
+}
+
+async function doctor(config) {
+  console.log(`gateway: ${config.gateway}`);
+  console.log(`current model: ${config.model}`);
+  const heartbeat = await heartbeatModel(config, config.model);
+  if (heartbeat.error) {
+    console.log(`status: unreachable (${heartbeat.error.message})`);
+    process.exitCode = 1;
+    return;
+  }
+  if (!heartbeat.entry) {
+    console.log("status: model not allocated to this API key");
+    process.exitCode = 1;
+    return;
+  }
+  console.log(`status: ${heartbeat.alive ? "live" : "offline"} (${heartbeat.entry.sellers} sellers, $${heartbeat.entry.outputPrice ?? "?"} per 1M out)`);
+  if (!heartbeat.alive) {
+    const targetPrice = heartbeat.entry.outputPrice ?? config.max_price_per_million ?? Infinity;
+    const alternatives = rankAlternatives(heartbeat.allocation, config.model, targetPrice, heartbeat.entry.taskType);
+    if (!alternatives.length) {
+      console.log("failover: no live alternative at or below current price");
+      process.exitCode = 2;
+      return;
+    }
+    console.log(`failover candidates (auto-selected on next call):`);
+    for (const alternative of alternatives.slice(0, 5)) {
+      console.log(`  - ${alternative.id}  $${alternative.outputPrice ?? "?"}/1M out  (${alternative.sellers} sellers)`);
+    }
+    process.exitCode = 2;
   }
 }
 
@@ -935,6 +1199,9 @@ async function main(argv = process.argv.slice(2)) {
   if (command === "chat") return chat(config, positional.slice(1).join(" "));
   if (command === "receipts") return receipts(config);
   if (command === "config") return console.log(JSON.stringify(config, null, 2));
+  if (command === "doctor") return doctor(config);
+  if (command === "memory") return memoryCommand(config, positional, options);
+  if (command === "handoff") return handoffCommand(config, options);
   if (command === "trust") return trustProject(config);
 
   const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
