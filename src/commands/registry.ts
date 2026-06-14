@@ -11,8 +11,12 @@ import { memoryCommand } from "./memory.js";
 import { handoffCommand } from "./handoff.js";
 import { trustCommand } from "./trust.js";
 import { statusCommand, costCommand, clearCommand, exitCommand, compactCommand } from "./session.js";
+import { syncCommand } from "./sync.js";
+import { agentsCommand } from "./agents.js";
+import { initCommand, themeCommand } from "./init.js";
+import { skillsCommand, pluginsCommand } from "./skills.js";
 
-export const COMMANDS: CommandModule[] = [
+const BUILT_IN_COMMANDS: CommandModule[] = [
   helpCommand,
   versionCommand,
   loginCommand,
@@ -31,16 +35,31 @@ export const COMMANDS: CommandModule[] = [
   clearCommand,
   exitCommand,
   compactCommand,
+  syncCommand,
+  agentsCommand,
+  initCommand,
+  themeCommand,
+  skillsCommand,
+  pluginsCommand,
 ];
+
+export const COMMANDS: CommandModule[] = [...BUILT_IN_COMMANDS];
 
 export const COMMAND_INDEX: Record<string, CommandModule> = (() => {
   const index: Record<string, CommandModule> = {};
-  for (const command of COMMANDS) {
+  for (const command of BUILT_IN_COMMANDS) {
     index[command.name] = command;
     for (const alias of command.aliases ?? []) index[alias] = command;
   }
   return index;
 })();
+
+export function registerCommand(command: CommandModule): void {
+  if (COMMAND_INDEX[command.name]) return;
+  COMMANDS.push(command);
+  COMMAND_INDEX[command.name] = command;
+  for (const alias of command.aliases ?? []) COMMAND_INDEX[alias] = command;
+}
 
 export function findCommand(name: string): CommandModule | undefined {
   return COMMAND_INDEX[name];

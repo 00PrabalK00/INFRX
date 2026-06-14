@@ -4,12 +4,23 @@ import { render } from "ink";
 import { parseArguments } from "./utils/args.js";
 import { loadConfig } from "./services/config.js";
 import { ensureHome } from "./services/storage.js";
-import { findCommand } from "./commands/registry.js";
+import { findCommand, registerCommand } from "./commands/registry.js";
 import { helpCommand } from "./commands/help.js";
 import { createSession, loadSession, saveSession } from "./services/session.js";
 import { runAgent } from "./state/agent.js";
-import { toolNames } from "./tools/registry.js";
+import { registerTool, toolNames } from "./tools/registry.js";
 import { App } from "./components/App.js";
+import { loadSkills, skillsToCommands } from "./skills/loader.js";
+import { loadPlugins } from "./plugins/loader.js";
+
+async function bootstrapExtensions(workspace: string): Promise<void> {
+  const [skills, plugins] = await Promise.all([loadSkills(workspace), loadPlugins()]);
+  for (const command of skillsToCommands(skills)) registerCommand(command);
+  for (const plugin of plugins) {
+    for (const command of plugin.commands ?? []) registerCommand(command);
+    for (const tool of plugin.tools ?? []) registerTool(tool);
+  }
+}
 
 async function execNonInteractive(prompt: string, options: Record<string, string | boolean>): Promise<void> {
   if (!prompt) throw new Error('Usage: infrencex exec "<task>"');
@@ -58,11 +69,14 @@ async function main(argv: string[] = process.argv.slice(2)): Promise<void> {
     return startInteractive("", options, (options.last ? "--last" : positional[1]) as string);
   }
 
+  // Load workspace-aware extensions before dispatch so plugin commands resolve.
+  const earlyConfig = await loadConfig(options);
+  await bootstrapExtensions(earlyConfig.workspace);
+
   // CLI subcommand path: dispatch directly when arg is a known command name.
   if (head && findCommand(head)) {
     const command = findCommand(head)!;
-    const config = await loadConfig(options);
-    await command.run({ config, positional, options });
+    await command.run({ config: earlyConfig, positional, options });
     return;
   }
 

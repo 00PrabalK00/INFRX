@@ -1373,7 +1373,7 @@ var require_react_development = __commonJS({
           }
           return dispatcher.useContext(Context);
         }
-        function useState5(initialState) {
+        function useState6(initialState) {
           var dispatcher = resolveDispatcher();
           return dispatcher.useState(initialState);
         }
@@ -1385,7 +1385,7 @@ var require_react_development = __commonJS({
           var dispatcher = resolveDispatcher();
           return dispatcher.useRef(initialValue);
         }
-        function useEffect6(create2, deps) {
+        function useEffect7(create2, deps) {
           var dispatcher = resolveDispatcher();
           return dispatcher.useEffect(create2, deps);
         }
@@ -2168,7 +2168,7 @@ var require_react_development = __commonJS({
         exports.useContext = useContext7;
         exports.useDebugValue = useDebugValue;
         exports.useDeferredValue = useDeferredValue;
-        exports.useEffect = useEffect6;
+        exports.useEffect = useEffect7;
         exports.useId = useId;
         exports.useImperativeHandle = useImperativeHandle;
         exports.useInsertionEffect = useInsertionEffect;
@@ -2176,7 +2176,7 @@ var require_react_development = __commonJS({
         exports.useMemo = useMemo3;
         exports.useReducer = useReducer;
         exports.useRef = useRef2;
-        exports.useState = useState5;
+        exports.useState = useState6;
         exports.useSyncExternalStore = useSyncExternalStore;
         exports.useTransition = useTransition;
         exports.version = ReactVersion;
@@ -7868,9 +7868,9 @@ var require_react_reconciler_development = __commonJS({
       module.exports = function $$$reconciler($$$hostConfig) {
         var exports2 = {};
         "use strict";
-        var React13 = require_react();
+        var React15 = require_react();
         var Scheduler = require_scheduler();
-        var ReactSharedInternals = React13.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
+        var ReactSharedInternals = React15.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
         var suppressWarning = false;
         function setSuppressWarning(newSuppressWarning) {
           {
@@ -22747,10 +22747,10 @@ var require_react_reconciler_development = __commonJS({
         var setErrorHandler = null;
         var setSuspenseHandler = null;
         {
-          var copyWithDeleteImpl = function(obj, path9, index2) {
-            var key = path9[index2];
+          var copyWithDeleteImpl = function(obj, path11, index2) {
+            var key = path11[index2];
             var updated = isArray(obj) ? obj.slice() : assign({}, obj);
-            if (index2 + 1 === path9.length) {
+            if (index2 + 1 === path11.length) {
               if (isArray(updated)) {
                 updated.splice(key, 1);
               } else {
@@ -22758,11 +22758,11 @@ var require_react_reconciler_development = __commonJS({
               }
               return updated;
             }
-            updated[key] = copyWithDeleteImpl(obj[key], path9, index2 + 1);
+            updated[key] = copyWithDeleteImpl(obj[key], path11, index2 + 1);
             return updated;
           };
-          var copyWithDelete = function(obj, path9) {
-            return copyWithDeleteImpl(obj, path9, 0);
+          var copyWithDelete = function(obj, path11) {
+            return copyWithDeleteImpl(obj, path11, 0);
           };
           var copyWithRenameImpl = function(obj, oldPath, newPath, index2) {
             var oldKey = oldPath[index2];
@@ -22800,17 +22800,17 @@ var require_react_reconciler_development = __commonJS({
             }
             return copyWithRenameImpl(obj, oldPath, newPath, 0);
           };
-          var copyWithSetImpl = function(obj, path9, index2, value) {
-            if (index2 >= path9.length) {
+          var copyWithSetImpl = function(obj, path11, index2, value) {
+            if (index2 >= path11.length) {
               return value;
             }
-            var key = path9[index2];
+            var key = path11[index2];
             var updated = isArray(obj) ? obj.slice() : assign({}, obj);
-            updated[key] = copyWithSetImpl(obj[key], path9, index2 + 1, value);
+            updated[key] = copyWithSetImpl(obj[key], path11, index2 + 1, value);
             return updated;
           };
-          var copyWithSet = function(obj, path9, value) {
-            return copyWithSetImpl(obj, path9, 0, value);
+          var copyWithSet = function(obj, path11, value) {
+            return copyWithSetImpl(obj, path11, 0, value);
           };
           var findHook = function(fiber, id) {
             var currentHook2 = fiber.memoizedState;
@@ -22820,10 +22820,10 @@ var require_react_reconciler_development = __commonJS({
             }
             return currentHook2;
           };
-          overrideHookState = function(fiber, id, path9, value) {
+          overrideHookState = function(fiber, id, path11, value) {
             var hook = findHook(fiber, id);
             if (hook !== null) {
-              var newState = copyWithSet(hook.memoizedState, path9, value);
+              var newState = copyWithSet(hook.memoizedState, path11, value);
               hook.memoizedState = newState;
               hook.baseState = newState;
               fiber.memoizedProps = assign({}, fiber.memoizedProps);
@@ -22833,10 +22833,10 @@ var require_react_reconciler_development = __commonJS({
               }
             }
           };
-          overrideHookStateDeletePath = function(fiber, id, path9) {
+          overrideHookStateDeletePath = function(fiber, id, path11) {
             var hook = findHook(fiber, id);
             if (hook !== null) {
-              var newState = copyWithDelete(hook.memoizedState, path9);
+              var newState = copyWithDelete(hook.memoizedState, path11);
               hook.memoizedState = newState;
               hook.baseState = newState;
               fiber.memoizedProps = assign({}, fiber.memoizedProps);
@@ -22859,8 +22859,8 @@ var require_react_reconciler_development = __commonJS({
               }
             }
           };
-          overrideProps = function(fiber, path9, value) {
-            fiber.pendingProps = copyWithSet(fiber.memoizedProps, path9, value);
+          overrideProps = function(fiber, path11, value) {
+            fiber.pendingProps = copyWithSet(fiber.memoizedProps, path11, value);
             if (fiber.alternate) {
               fiber.alternate.pendingProps = fiber.pendingProps;
             }
@@ -22869,8 +22869,8 @@ var require_react_reconciler_development = __commonJS({
               scheduleUpdateOnFiber(root, fiber, SyncLane, NoTimestamp);
             }
           };
-          overridePropsDeletePath = function(fiber, path9) {
-            fiber.pendingProps = copyWithDelete(fiber.memoizedProps, path9);
+          overridePropsDeletePath = function(fiber, path11) {
+            fiber.pendingProps = copyWithDelete(fiber.memoizedProps, path11);
             if (fiber.alternate) {
               fiber.alternate.pendingProps = fiber.pendingProps;
             }
@@ -27268,6 +27268,65 @@ var require_stack_utils = __commonJS({
   }
 });
 
+// src/outputStyles/themes.ts
+var themes_exports = {};
+__export(themes_exports, {
+  THEMES: () => THEMES,
+  getTheme: () => getTheme,
+  setTheme: () => setTheme
+});
+function setTheme(name) {
+  const next = THEMES[name];
+  if (!next) throw new Error(`Unknown theme: ${name}. Available: ${Object.keys(THEMES).join(", ")}`);
+  active = next;
+  return next;
+}
+function getTheme() {
+  return active;
+}
+var THEMES, active;
+var init_themes = __esm({
+  "src/outputStyles/themes.ts"() {
+    "use strict";
+    THEMES = {
+      dark: {
+        name: "dark",
+        accent: "cyan",
+        user: "cyan",
+        agent: "white",
+        tool: "magenta",
+        info: "gray",
+        error: "red",
+        border: "gray",
+        dim: "gray"
+      },
+      light: {
+        name: "light",
+        accent: "blue",
+        user: "blue",
+        agent: "black",
+        tool: "magenta",
+        info: "gray",
+        error: "red",
+        border: "gray",
+        dim: "gray"
+      },
+      contrast: {
+        name: "contrast",
+        accent: "yellow",
+        user: "yellow",
+        agent: "white",
+        tool: "magentaBright",
+        info: "whiteBright",
+        error: "redBright",
+        border: "whiteBright",
+        dim: "white"
+      }
+    };
+    active = THEMES.dark;
+  }
+});
+
 // node_modules/react/cjs/react-jsx-runtime.production.min.js
 var require_react_jsx_runtime_production_min = __commonJS({
   "node_modules/react/cjs/react-jsx-runtime.production.min.js"(exports) {
@@ -27300,7 +27359,7 @@ var require_react_jsx_runtime_development = __commonJS({
     if (process.env.NODE_ENV !== "production") {
       (function() {
         "use strict";
-        var React13 = require_react();
+        var React15 = require_react();
         var REACT_ELEMENT_TYPE = Symbol.for("react.element");
         var REACT_PORTAL_TYPE = Symbol.for("react.portal");
         var REACT_FRAGMENT_TYPE = Symbol.for("react.fragment");
@@ -27326,7 +27385,7 @@ var require_react_jsx_runtime_development = __commonJS({
           }
           return null;
         }
-        var ReactSharedInternals = React13.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
+        var ReactSharedInternals = React15.__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED;
         function error(format) {
           {
             {
@@ -28176,11 +28235,11 @@ var require_react_jsx_runtime_development = __commonJS({
             return jsxWithValidation(type, props, key, false);
           }
         }
-        var jsx6 = jsxWithValidationDynamic;
-        var jsxs5 = jsxWithValidationStatic;
+        var jsx7 = jsxWithValidationDynamic;
+        var jsxs6 = jsxWithValidationStatic;
         exports.Fragment = REACT_FRAGMENT_TYPE;
-        exports.jsx = jsx6;
-        exports.jsxs = jsxs5;
+        exports.jsx = jsx7;
+        exports.jsxs = jsxs6;
       })();
     }
   }
@@ -32920,8 +32979,8 @@ function Text({ color, backgroundColor, dimColor = false, bold = false, italic =
 }
 
 // node_modules/ink/build/components/ErrorOverview.js
-var cleanupPath = (path9) => {
-  return path9?.replace(`file://${cwd()}/`, "");
+var cleanupPath = (path11) => {
+  return path11?.replace(`file://${cwd()}/`, "");
 };
 var stackUtils = new import_stack_utils.default({
   cwd: cwd(),
@@ -34665,42 +34724,6 @@ ${summary}` }
   }
 };
 
-// src/commands/registry.ts
-var COMMANDS = [
-  helpCommand,
-  versionCommand,
-  loginCommand,
-  logoutCommand,
-  modelsCommand,
-  modelCommand,
-  chatCommand,
-  receiptsCommand,
-  configCommand,
-  doctorCommand,
-  memoryCommand,
-  handoffCommand,
-  trustCommand,
-  statusCommand,
-  costCommand,
-  clearCommand,
-  exitCommand,
-  compactCommand
-];
-var COMMAND_INDEX = (() => {
-  const index = {};
-  for (const command of COMMANDS) {
-    index[command.name] = command;
-    for (const alias of command.aliases ?? []) index[alias] = command;
-  }
-  return index;
-})();
-function findCommand(name) {
-  return COMMAND_INDEX[name];
-}
-function listVisibleCommands() {
-  return COMMANDS.filter((command) => !command.hidden);
-}
-
 // src/services/session.ts
 import { randomUUID as randomUUID2 } from "node:crypto";
 import { chmod as chmod2, readdir as readdir2, readFile as readFile3, stat, writeFile as writeFile4 } from "node:fs/promises";
@@ -34794,6 +34817,75 @@ async function loadSession(id, workspace) {
   }
   return session;
 }
+
+// src/bridge/sync.ts
+async function pushSession(config, session) {
+  await api(config, `/api/cli/sessions/${encodeURIComponent(session.id)}`, {
+    method: "PUT",
+    body: JSON.stringify(session)
+  });
+}
+async function pullSession(config, sessionId) {
+  const result = await api(config, `/api/cli/sessions/${encodeURIComponent(sessionId)}`);
+  return result.data;
+}
+async function listRemoteSessions(config) {
+  const result = await api(config, "/api/cli/sessions");
+  return result.data ?? [];
+}
+async function deleteRemoteSession(config, sessionId) {
+  const result = await api(config, `/api/cli/sessions/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
+  return Boolean(result.data?.deleted);
+}
+
+// src/commands/sync.ts
+var syncCommand = {
+  name: "sync",
+  description: "Push, pull, list, or delete sessions on the InfrenceX cloud bridge (cross-device resume).",
+  usage: "infrencex sync <push|pull|list|delete> [session-id|--last]",
+  async run(ctx) {
+    const sub = ctx.positional[1] ?? "list";
+    if (sub === "list") {
+      const items = await listRemoteSessions(ctx.config);
+      if (!items.length) {
+        console.log("No remote sessions for this account.");
+        return;
+      }
+      console.log("REMOTE SESSION".padEnd(40), "SIZE".padEnd(10), "UPDATED");
+      for (const item of items) {
+        console.log(item.id.padEnd(40), `${item.size}B`.padEnd(10), item.updatedAt);
+      }
+      return;
+    }
+    if (sub === "push") {
+      const id = ctx.positional[2];
+      const session = ctx.session ?? await loadSession(id === "--last" ? "--last" : id, ctx.config.workspace);
+      await pushSession(ctx.config, session);
+      console.log(`Pushed session ${session.id} (${session.messages.length} messages) to bridge.`);
+      return;
+    }
+    if (sub === "pull") {
+      const id = ctx.positional[2];
+      if (!id) throw new Error("Usage: infrencex sync pull <session-id>");
+      const remote = await pullSession(ctx.config, id);
+      await saveSession({ ...remote, workspace: ctx.config.workspace });
+      console.log(`Pulled session ${remote.id} (${remote.messages.length} messages) to local store.`);
+      console.log(`Resume with: infrencex resume ${remote.id}`);
+      return;
+    }
+    if (sub === "delete") {
+      const id = ctx.positional[2];
+      if (!id) throw new Error("Usage: infrencex sync delete <session-id>");
+      const ok = await deleteRemoteSession(ctx.config, id);
+      console.log(ok ? `Deleted remote session ${id}.` : `Remote session ${id} not found.`);
+      return;
+    }
+    throw new Error("Usage: infrencex sync <push|pull|list|delete>");
+  }
+};
+
+// src/agents/subagent.ts
+import { randomUUID as randomUUID4 } from "node:crypto";
 
 // src/tools/registry.ts
 import { randomUUID as randomUUID3 } from "node:crypto";
@@ -35051,15 +35143,121 @@ var runCommandTool = {
   }
 };
 
+// src/tools/subagent.ts
+var spawnAgentTool = {
+  name: "spawn_agent",
+  description: "Spawn a parallel read-only subagent to investigate a focused question. Returns an agent_id; use wait_agent to collect the result.",
+  schema: {
+    type: "object",
+    required: ["task"],
+    properties: {
+      task: { type: "string", description: "Self-contained task description for the subagent." },
+      model: { type: "string", description: "Optional model id; defaults to the parent's current model." },
+      read_only: { type: "boolean", description: "When false, the subagent may write files and run shell commands. Default true." }
+    }
+  },
+  async run(input, ctx) {
+    const id = await spawnSubagent(ctx.config, {
+      task: String(input.task ?? "").trim(),
+      model: input.model ? String(input.model) : void 0,
+      readOnly: input.read_only !== false
+    });
+    return JSON.stringify({ agent_id: id, status: "running" });
+  }
+};
+var waitAgentTool = {
+  name: "wait_agent",
+  description: "Block until the named subagent finishes (or timeout). Returns the final assistant message.",
+  schema: {
+    type: "object",
+    required: ["agent_id"],
+    properties: {
+      agent_id: { type: "string" },
+      timeout_ms: { type: "integer", minimum: 1e3, maximum: 6e5 }
+    }
+  },
+  async run(input) {
+    const record = await waitSubagent(String(input.agent_id), Number(input.timeout_ms ?? 6e5));
+    return JSON.stringify({
+      agent_id: record.id,
+      status: record.status,
+      model: record.model,
+      finished_at: record.finishedAt,
+      result: record.result ?? null,
+      error: record.error ?? null
+    });
+  }
+};
+var listAgentsTool = {
+  name: "list_agents",
+  description: "List subagents spawned during this CLI session.",
+  schema: { type: "object", properties: {} },
+  async run() {
+    return JSON.stringify(
+      listSubagents().map((record) => ({
+        id: record.id,
+        task: record.task,
+        model: record.model,
+        status: record.status,
+        created_at: record.createdAt,
+        finished_at: record.finishedAt
+      }))
+    );
+  }
+};
+var getAgentTool = {
+  name: "get_agent_result",
+  description: "Fetch the current state of a subagent without blocking.",
+  schema: {
+    type: "object",
+    required: ["agent_id"],
+    properties: { agent_id: { type: "string" } }
+  },
+  async run(input) {
+    const record = getSubagent(String(input.agent_id));
+    if (!record) throw new Error(`Unknown agent: ${input.agent_id}`);
+    return JSON.stringify({
+      agent_id: record.id,
+      status: record.status,
+      result: record.result ?? null,
+      error: record.error ?? null
+    });
+  }
+};
+var cancelAgentTool = {
+  name: "cancel_agent",
+  description: "Cancel a running subagent.",
+  schema: {
+    type: "object",
+    required: ["agent_id"],
+    properties: { agent_id: { type: "string" } }
+  },
+  async run(input) {
+    const ok = cancelSubagent(String(input.agent_id));
+    return JSON.stringify({ agent_id: String(input.agent_id), cancelled: ok });
+  }
+};
+
 // src/tools/registry.ts
-var TOOLS = [
+var BUILT_IN_TOOLS = [
   listFilesTool,
   readFileTool,
   searchFilesTool,
   writeFileTool,
   replaceInFileTool,
-  runCommandTool
+  runCommandTool,
+  spawnAgentTool,
+  waitAgentTool,
+  listAgentsTool,
+  getAgentTool,
+  cancelAgentTool
 ];
+var TOOLS = [...BUILT_IN_TOOLS];
+function registerTool(tool) {
+  if (TOOL_INDEX[tool.name]) return;
+  TOOLS.push(tool);
+  TOOL_INDEX[tool.name] = tool;
+}
 var TOOL_INDEX = Object.fromEntries(
   TOOLS.map((tool) => [tool.name, tool])
 );
@@ -35088,6 +35286,597 @@ function parseTextToolCalls(content) {
     }
   }
   return calls;
+}
+
+// src/agents/subagent.ts
+var REGISTRY = /* @__PURE__ */ new Map();
+var READ_ONLY_TOOLS = /* @__PURE__ */ new Set(["list_files", "read_file", "search_files"]);
+function buildSubagentSystem(task, readOnly) {
+  return `You are an InfrenceX subagent. You were spawned to handle a single focused task in parallel with the parent agent.
+Your task:
+${task}
+
+Rules:
+- Stay strictly on task. Do not change scope.
+- ${readOnly ? "You may only inspect (list_files, read_file, search_files). No writes, no shell." : "You may write and run shell commands."}
+- When the task is complete, reply with a concise final summary and stop calling tools.
+- Do not ask clarifying questions. If a decision is required, pick the most reasonable option and note it.`;
+}
+async function spawnSubagent(parentConfig, options) {
+  const id = randomUUID4();
+  const model = options.model ?? parentConfig.model;
+  const readOnly = options.readOnly !== false;
+  const abort = new AbortController();
+  const childConfig = { ...parentConfig, model };
+  const messages = [
+    { role: "system", content: buildSubagentSystem(options.task, readOnly) },
+    { role: "user", content: options.task }
+  ];
+  const promise = (async () => {
+    for (let turn = 0; turn < MAX_AGENT_TURNS; turn += 1) {
+      if (abort.signal.aborted) throw new Error("Subagent cancelled");
+      const { response, model: usedModel } = await chatWithFailover(
+        childConfig,
+        {
+          model: childConfig.model,
+          messages,
+          ...childConfig.tool_protocol === "native" ? { tools: toolDefinitions(), tool_choice: "auto" } : {},
+          max_tokens: childConfig.max_tokens,
+          max_price_per_million: childConfig.max_price_per_million,
+          temperature: 0.1
+        },
+        { workspace: childConfig.workspace, log: () => {
+        } }
+      );
+      childConfig.model = usedModel;
+      const choice = response.choices?.[0];
+      const assistant = choice?.message ?? { role: "assistant", content: "" };
+      const nativeCalls = assistant.tool_calls ?? [];
+      const textCalls = nativeCalls.length ? [] : parseTextToolCalls(assistant.content);
+      const calls = nativeCalls.length ? nativeCalls : textCalls;
+      messages.push({
+        role: "assistant",
+        content: assistant.content ?? "",
+        ...nativeCalls.length ? { tool_calls: nativeCalls } : {}
+      });
+      if (!calls.length) {
+        return assistant.content ?? "";
+      }
+      for (const call of calls) {
+        let output;
+        try {
+          const tool = TOOL_INDEX[call.function.name];
+          if (!tool) throw new Error(`Unknown tool: ${call.function.name}`);
+          if (readOnly && !READ_ONLY_TOOLS.has(tool.name)) {
+            throw new Error(`Subagent is read-only and cannot call ${tool.name}.`);
+          }
+          const input = JSON.parse(call.function.arguments || "{}");
+          output = await tool.run(input, { config: childConfig, interactive: false });
+        } catch (error) {
+          output = `ERROR: ${error.message}`;
+        }
+        messages.push(
+          nativeCalls.length ? { role: "tool", tool_call_id: call.id, content: trimOutput(output) } : { role: "user", content: `Tool result for ${call.function.name}:
+${trimOutput(output)}` }
+        );
+      }
+    }
+    throw new Error(`Subagent ${id} exceeded ${MAX_AGENT_TURNS} turns`);
+  })();
+  const record = {
+    id,
+    task: options.task,
+    model,
+    status: "running",
+    createdAt: (/* @__PURE__ */ new Date()).toISOString(),
+    abort,
+    promise
+  };
+  REGISTRY.set(id, record);
+  promise.then((result) => {
+    record.status = "done";
+    record.result = result;
+    record.finishedAt = (/* @__PURE__ */ new Date()).toISOString();
+  }).catch((error) => {
+    record.status = abort.signal.aborted ? "cancelled" : "error";
+    record.error = error.message;
+    record.finishedAt = (/* @__PURE__ */ new Date()).toISOString();
+  });
+  return id;
+}
+function getSubagent(id) {
+  return REGISTRY.get(id);
+}
+function listSubagents() {
+  return [...REGISTRY.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+async function waitSubagent(id, timeoutMs = 6e5) {
+  const record = REGISTRY.get(id);
+  if (!record) throw new Error(`Unknown subagent: ${id}`);
+  if (record.status !== "running") return record;
+  await Promise.race([
+    record.promise.catch(() => void 0),
+    new Promise((resolve) => setTimeout(resolve, timeoutMs))
+  ]);
+  return record;
+}
+function cancelSubagent(id) {
+  const record = REGISTRY.get(id);
+  if (!record || record.status !== "running") return false;
+  record.abort.abort();
+  return true;
+}
+
+// src/commands/agents.ts
+var agentsCommand = {
+  name: "agents",
+  description: "List, spawn, wait on, or cancel parallel subagents.",
+  usage: "infrencex agents [list|spawn <task>|wait <id>|get <id>|cancel <id>]",
+  async run(ctx) {
+    const sub = ctx.positional[1] ?? "list";
+    if (sub === "list") {
+      const items = listSubagents();
+      if (!items.length) {
+        console.log("No subagents have been spawned in this process.");
+        return;
+      }
+      console.log("AGENT ID".padEnd(38), "STATUS".padEnd(10), "MODEL".padEnd(24), "TASK");
+      for (const item of items) {
+        console.log(item.id.padEnd(38), item.status.padEnd(10), item.model.padEnd(24), item.task.slice(0, 60));
+      }
+      return;
+    }
+    if (sub === "spawn") {
+      const task = ctx.positional.slice(2).join(" ").trim();
+      if (!task) throw new Error('Usage: infrencex agents spawn "<task>"');
+      const readOnly = !ctx.options.write;
+      const id = await spawnSubagent(ctx.config, { task, readOnly });
+      console.log(`Spawned subagent ${id} (${readOnly ? "read-only" : "write"} mode).`);
+      console.log(`Wait with: infrencex agents wait ${id}`);
+      return;
+    }
+    if (sub === "wait") {
+      const id = ctx.positional[2];
+      if (!id) throw new Error("Usage: infrencex agents wait <id>");
+      const record = await waitSubagent(id);
+      console.log(`status: ${record.status}`);
+      if (record.result) console.log(`
+${record.result}`);
+      if (record.error) console.log(`
+error: ${record.error}`);
+      return;
+    }
+    if (sub === "get") {
+      const id = ctx.positional[2];
+      if (!id) throw new Error("Usage: infrencex agents get <id>");
+      const record = getSubagent(id);
+      if (!record) {
+        console.log(`Unknown agent: ${id}`);
+        return;
+      }
+      console.log(JSON.stringify({
+        id: record.id,
+        status: record.status,
+        task: record.task,
+        model: record.model,
+        createdAt: record.createdAt,
+        finishedAt: record.finishedAt,
+        result: record.result,
+        error: record.error
+      }, null, 2));
+      return;
+    }
+    if (sub === "cancel") {
+      const id = ctx.positional[2];
+      if (!id) throw new Error("Usage: infrencex agents cancel <id>");
+      const ok = cancelSubagent(id);
+      console.log(ok ? `Cancelled ${id}.` : `Agent ${id} is not running.`);
+      return;
+    }
+    throw new Error("Usage: infrencex agents <list|spawn|wait|get|cancel>");
+  }
+};
+
+// src/commands/init.ts
+var import_react24 = __toESM(require_react(), 1);
+
+// src/screens/InitWizard.tsx
+var import_react23 = __toESM(require_react(), 1);
+
+// node_modules/ink-text-input/build/index.js
+var import_react22 = __toESM(require_react(), 1);
+function TextInput({ value: originalValue, placeholder = "", focus = true, mask, highlightPastedText = false, showCursor = true, onChange, onSubmit }) {
+  const [state, setState] = (0, import_react22.useState)({
+    cursorOffset: (originalValue || "").length,
+    cursorWidth: 0
+  });
+  const { cursorOffset, cursorWidth } = state;
+  (0, import_react22.useEffect)(() => {
+    setState((previousState) => {
+      if (!focus || !showCursor) {
+        return previousState;
+      }
+      const newValue = originalValue || "";
+      if (previousState.cursorOffset > newValue.length - 1) {
+        return {
+          cursorOffset: newValue.length,
+          cursorWidth: 0
+        };
+      }
+      return previousState;
+    });
+  }, [originalValue, focus, showCursor]);
+  const cursorActualWidth = highlightPastedText ? cursorWidth : 0;
+  const value = mask ? mask.repeat(originalValue.length) : originalValue;
+  let renderedValue = value;
+  let renderedPlaceholder = placeholder ? source_default.grey(placeholder) : void 0;
+  if (showCursor && focus) {
+    renderedPlaceholder = placeholder.length > 0 ? source_default.inverse(placeholder[0]) + source_default.grey(placeholder.slice(1)) : source_default.inverse(" ");
+    renderedValue = value.length > 0 ? "" : source_default.inverse(" ");
+    let i = 0;
+    for (const char of value) {
+      renderedValue += i >= cursorOffset - cursorActualWidth && i <= cursorOffset ? source_default.inverse(char) : char;
+      i++;
+    }
+    if (value.length > 0 && cursorOffset === value.length) {
+      renderedValue += source_default.inverse(" ");
+    }
+  }
+  use_input_default((input, key) => {
+    if (key.upArrow || key.downArrow || key.ctrl && input === "c" || key.tab || key.shift && key.tab) {
+      return;
+    }
+    if (key.return) {
+      if (onSubmit) {
+        onSubmit(originalValue);
+      }
+      return;
+    }
+    let nextCursorOffset = cursorOffset;
+    let nextValue = originalValue;
+    let nextCursorWidth = 0;
+    if (key.leftArrow) {
+      if (showCursor) {
+        nextCursorOffset--;
+      }
+    } else if (key.rightArrow) {
+      if (showCursor) {
+        nextCursorOffset++;
+      }
+    } else if (key.backspace || key.delete) {
+      if (cursorOffset > 0) {
+        nextValue = originalValue.slice(0, cursorOffset - 1) + originalValue.slice(cursorOffset, originalValue.length);
+        nextCursorOffset--;
+      }
+    } else {
+      nextValue = originalValue.slice(0, cursorOffset) + input + originalValue.slice(cursorOffset, originalValue.length);
+      nextCursorOffset += input.length;
+      if (input.length > 1) {
+        nextCursorWidth = input.length;
+      }
+    }
+    if (cursorOffset < 0) {
+      nextCursorOffset = 0;
+    }
+    if (cursorOffset > originalValue.length) {
+      nextCursorOffset = originalValue.length;
+    }
+    setState({
+      cursorOffset: nextCursorOffset,
+      cursorWidth: nextCursorWidth
+    });
+    if (nextValue !== originalValue) {
+      onChange(nextValue);
+    }
+  }, { isActive: focus });
+  return import_react22.default.createElement(Text, null, placeholder ? value.length > 0 ? renderedValue : renderedPlaceholder : renderedValue);
+}
+var build_default = TextInput;
+
+// src/screens/InitWizard.tsx
+import { writeFile as writeFile6 } from "node:fs/promises";
+init_themes();
+var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
+var InitWizard = ({ onFinished }) => {
+  const theme = getTheme();
+  const { exit } = use_app_default();
+  const [step, setStep] = (0, import_react23.useState)("intro");
+  const [gateway, setGateway] = (0, import_react23.useState)("https://infrencex.com");
+  const [key, setKey] = (0, import_react23.useState)("");
+  const [model, setModel] = (0, import_react23.useState)("kimi-k2.6:cloud");
+  const [error, setError] = (0, import_react23.useState)("");
+  (0, import_react23.useEffect)(() => {
+    if (step === "saving") {
+      (async () => {
+        try {
+          if (!key.startsWith("ix_live_")) throw new Error("API key must start with ix_live_");
+          await ensureHome();
+          await saveApiKey(key, gateway);
+          await writeFile6(
+            CONFIG_FILE,
+            `gateway = "${gateway}"
+model = "${model}"
+max_price_per_million = 5
+max_tokens = 4096
+sandbox_mode = "workspace-write"
+approval_policy = "on-request"
+tool_protocol = "text"
+`,
+            { mode: 384 }
+          );
+          setStep("done");
+        } catch (err) {
+          setError(err.message);
+          setStep("key");
+        }
+      })();
+    }
+  }, [step, key, gateway, model]);
+  (0, import_react23.useEffect)(() => {
+    if (step === "done") {
+      setTimeout(() => {
+        onFinished();
+        exit();
+      }, 1500);
+    }
+  }, [step, onFinished, exit]);
+  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Box_default, { flexDirection: "column", paddingX: 1, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Box_default, { borderStyle: "round", borderColor: theme.accent, paddingX: 1, marginBottom: 1, flexDirection: "column", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: theme.accent, bold: true, children: "InfrenceX CLI \u2014 setup" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { dimColor: true, children: step === "intro" ? "Press enter to begin." : step === "gateway" ? "Step 1/3 \u2014 confirm gateway URL." : step === "key" ? "Step 2/3 \u2014 paste your ix_live_ API key." : step === "model" ? "Step 3/3 \u2014 pick a default model id." : step === "saving" ? "Writing ~/.infrencex/auth.json + config.toml..." : "Saved. Launching the CLI..." })
+    ] }),
+    step === "intro" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Box_default, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: theme.accent, children: ">" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+        build_default,
+        {
+          value: "",
+          onChange: () => void 0,
+          onSubmit: () => setStep("gateway"),
+          placeholder: "press enter to continue"
+        }
+      )
+    ] }),
+    step === "gateway" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Box_default, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: theme.accent, children: ">" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(build_default, { value: gateway, onChange: setGateway, onSubmit: () => setStep("key") })
+    ] }),
+    step === "key" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Box_default, { flexDirection: "column", children: [
+      error ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: theme.error, children: error }) : null,
+      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Box_default, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: theme.accent, children: ">" }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { children: " " }),
+        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(
+          build_default,
+          {
+            value: key,
+            onChange: setKey,
+            onSubmit: () => setStep("model"),
+            mask: "*",
+            placeholder: "ix_live_..."
+          }
+        )
+      ] })
+    ] }),
+    step === "model" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Box_default, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: theme.accent, children: ">" }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime.jsx)(build_default, { value: model, onChange: setModel, onSubmit: () => setStep("saving") })
+    ] }),
+    step === "saving" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { dimColor: true, children: "saving..." }),
+    step === "done" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color: "green", children: "Setup complete." })
+  ] });
+};
+
+// src/commands/init.ts
+var initCommand = {
+  name: "init",
+  description: "Run the first-time setup wizard (gateway, API key, default model).",
+  async run() {
+    const { waitUntilExit } = render_default(import_react24.default.createElement(InitWizard, { onFinished: () => void 0 }));
+    await waitUntilExit();
+  }
+};
+var themeCommand = {
+  name: "theme",
+  description: "Switch the CLI color theme (dark, light, contrast).",
+  async run(ctx) {
+    const { setTheme: setTheme2, THEMES: THEMES2 } = await Promise.resolve().then(() => (init_themes(), themes_exports));
+    const name = ctx.positional[1];
+    if (!name) {
+      console.log("Available themes:");
+      for (const theme of Object.values(THEMES2)) console.log(`  - ${theme.name}`);
+      return;
+    }
+    const next = setTheme2(name);
+    console.log(`Theme set to ${next.name}.`);
+  }
+};
+
+// src/skills/loader.ts
+import { readdir as readdir4, readFile as readFile6 } from "node:fs/promises";
+import os4 from "node:os";
+import path8 from "node:path";
+var SKILLS_DIR = path8.join(os4.homedir(), ".infrencex", "skills");
+var PROJECT_SKILLS_RELATIVE = path8.join(".infrencex", "skills");
+async function readSkillFile(file) {
+  try {
+    const raw = await readFile6(file, "utf8");
+    const name = path8.basename(file).replace(/\.(md|txt)$/i, "");
+    const firstLine = raw.split(/\r?\n/, 2)[0] ?? "";
+    const description = firstLine.startsWith("#") ? firstLine.replace(/^#+\s*/, "").slice(0, 120) : `Skill: ${name}`;
+    return { name, description, body: raw, source: file };
+  } catch {
+    return null;
+  }
+}
+async function loadDir(dir) {
+  try {
+    const entries = await readdir4(dir, { withFileTypes: true });
+    const files = [];
+    for (const entry of entries) {
+      const target = path8.join(dir, entry.name);
+      if (entry.isFile() && /\.(md|txt)$/i.test(entry.name)) files.push(target);
+      if (entry.isDirectory()) {
+        try {
+          const inner = await readdir4(target);
+          for (const innerName of inner) {
+            if (/^skill\.(md|txt)$/i.test(innerName)) files.push(path8.join(target, innerName));
+          }
+        } catch {
+        }
+      }
+    }
+    const items = await Promise.all(files.map(readSkillFile));
+    return items.filter((item) => Boolean(item));
+  } catch (error) {
+    if (error?.code === "ENOENT") return [];
+    throw error;
+  }
+}
+async function loadSkills(workspace) {
+  const [global2, local] = await Promise.all([
+    loadDir(SKILLS_DIR),
+    loadDir(path8.join(workspace, PROJECT_SKILLS_RELATIVE))
+  ]);
+  const map = /* @__PURE__ */ new Map();
+  for (const skill of global2) map.set(skill.name, skill);
+  for (const skill of local) map.set(skill.name, skill);
+  return [...map.values()];
+}
+function skillsToCommands(skills) {
+  return skills.map((skill) => ({
+    name: skill.name,
+    description: skill.description,
+    async run(ctx) {
+      if (!ctx.session) {
+        console.log(`Skill ${skill.name}:
+${skill.body}`);
+        return;
+      }
+      ctx.session.messages.push({
+        role: "user",
+        content: `[skill:${skill.name}]
+${skill.body}`
+      });
+      console.log(`Loaded skill ${skill.name} into session context.`);
+    }
+  }));
+}
+
+// src/plugins/loader.ts
+import { readdir as readdir5 } from "node:fs/promises";
+import os5 from "node:os";
+import path9 from "node:path";
+import { pathToFileURL } from "node:url";
+var PLUGIN_DIR = path9.join(os5.homedir(), ".infrencex", "plugins");
+async function importPlugin(file) {
+  try {
+    const moduleUrl = pathToFileURL(file).href;
+    const mod = await import(moduleUrl);
+    const plugin = mod.default ?? mod;
+    if (!plugin || typeof plugin !== "object") return null;
+    if (!plugin.name) plugin.name = path9.basename(file).replace(/\.(m?js|cjs)$/i, "");
+    return plugin;
+  } catch (error) {
+    process.stderr.write(`[plugin] failed to load ${file}: ${error.message}
+`);
+    return null;
+  }
+}
+async function loadPlugins() {
+  try {
+    const entries = await readdir5(PLUGIN_DIR, { withFileTypes: true });
+    const files = entries.filter((entry) => entry.isFile() && /\.(m?js|cjs)$/i.test(entry.name)).map((entry) => path9.join(PLUGIN_DIR, entry.name));
+    const plugins = await Promise.all(files.map(importPlugin));
+    return plugins.filter((plugin) => plugin !== null);
+  } catch (error) {
+    if (error?.code === "ENOENT") return [];
+    throw error;
+  }
+}
+
+// src/commands/skills.ts
+var skillsCommand = {
+  name: "skills",
+  description: "List skills available from ~/.infrencex/skills and <workspace>/.infrencex/skills.",
+  async run(ctx) {
+    const skills = await loadSkills(ctx.config.workspace);
+    if (!skills.length) {
+      console.log("No skills installed. Drop *.md files into ~/.infrencex/skills/ to register slash commands.");
+      return;
+    }
+    console.log("SKILL".padEnd(28), "SOURCE");
+    for (const skill of skills) {
+      console.log(skill.name.padEnd(28), skill.source);
+    }
+  }
+};
+var pluginsCommand = {
+  name: "plugins",
+  description: "List plugins loaded from ~/.infrencex/plugins/*.mjs.",
+  async run() {
+    const plugins = await loadPlugins();
+    if (!plugins.length) {
+      console.log("No plugins installed. Drop .mjs files exporting { commands, tools } into ~/.infrencex/plugins/.");
+      return;
+    }
+    console.log("PLUGIN".padEnd(28), "COMMANDS", "TOOLS");
+    for (const plugin of plugins) {
+      console.log(plugin.name.padEnd(28), String(plugin.commands?.length ?? 0).padEnd(8), String(plugin.tools?.length ?? 0));
+    }
+  }
+};
+
+// src/commands/registry.ts
+var BUILT_IN_COMMANDS = [
+  helpCommand,
+  versionCommand,
+  loginCommand,
+  logoutCommand,
+  modelsCommand,
+  modelCommand,
+  chatCommand,
+  receiptsCommand,
+  configCommand,
+  doctorCommand,
+  memoryCommand,
+  handoffCommand,
+  trustCommand,
+  statusCommand,
+  costCommand,
+  clearCommand,
+  exitCommand,
+  compactCommand,
+  syncCommand,
+  agentsCommand,
+  initCommand,
+  themeCommand,
+  skillsCommand,
+  pluginsCommand
+];
+var COMMANDS = [...BUILT_IN_COMMANDS];
+var COMMAND_INDEX = (() => {
+  const index = {};
+  for (const command of BUILT_IN_COMMANDS) {
+    index[command.name] = command;
+    for (const alias of command.aliases ?? []) index[alias] = command;
+  }
+  return index;
+})();
+function registerCommand(command) {
+  if (COMMAND_INDEX[command.name]) return;
+  COMMANDS.push(command);
+  COMMAND_INDEX[command.name] = command;
+  for (const alias of command.aliases ?? []) COMMAND_INDEX[alias] = command;
+}
+function findCommand(name) {
+  return COMMAND_INDEX[name];
+}
+function listVisibleCommands() {
+  return COMMANDS.filter((command) => !command.hidden);
 }
 
 // src/state/agent.ts
@@ -35185,11 +35974,12 @@ ${trimOutput(output)}` }
 }
 
 // src/components/App.tsx
-var import_react24 = __toESM(require_react(), 1);
+var import_react26 = __toESM(require_react(), 1);
 
 // src/components/StatusBar.tsx
-var import_jsx_runtime = __toESM(require_jsx_runtime(), 1);
-import path8 from "node:path";
+init_themes();
+var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
+import path10 from "node:path";
 function statusGlyph(status) {
   switch (status) {
     case "thinking":
@@ -35203,31 +35993,32 @@ function statusGlyph(status) {
   }
 }
 var StatusBar = ({ config, session, status }) => {
+  const theme = getTheme();
   const total = (session.receipts ?? []).reduce((sum, item) => sum + Number(item.cost_usd ?? 0), 0);
   const { glyph, color } = statusGlyph(status);
-  return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Box_default, { flexDirection: "column", borderStyle: "round", borderColor: "gray", paddingX: 1, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Box_default, { justifyContent: "space-between", children: [
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Box_default, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { color, children: glyph }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { children: " " }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { bold: true, color: "cyan", children: "InfrenceX" }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { dimColor: true, children: "  \xB7  " }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { children: config.model })
+  return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Box_default, { flexDirection: "column", borderStyle: "round", borderColor: theme.border, paddingX: 1, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Box_default, { justifyContent: "space-between", children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Box_default, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { color, children: glyph }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { children: " " }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { bold: true, color: theme.accent, children: "InfrenceX" }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { dimColor: true, children: "  \xB7  " }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { children: config.model })
       ] }),
-      /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Box_default, { children: [
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { dimColor: true, children: "cost " }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Text, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Box_default, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { dimColor: true, children: "cost " }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Text, { children: [
           "$",
           total.toFixed(4)
         ] }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { dimColor: true, children: "  \xB7  sandbox " }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { children: config.sandbox_mode }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { dimColor: true, children: "  \xB7  " }),
-        /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Text, { children: config.failover === false ? "no-failover" : "failover on" })
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { dimColor: true, children: "  \xB7  sandbox " }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { children: config.sandbox_mode }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { dimColor: true, children: "  \xB7  " }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { children: config.failover === false ? "no-failover" : "failover on" })
       ] })
     ] }),
-    /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Box_default, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Text, { dimColor: true, children: [
-      path8.basename(config.workspace),
+    /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Box_default, { children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Text, { dimColor: true, children: [
+      path10.basename(config.workspace),
       " \xB7 ",
       config.project_trusted ? "trusted" : "untrusted",
       " \xB7 session ",
@@ -35237,7 +36028,7 @@ var StatusBar = ({ config, session, status }) => {
 };
 
 // src/components/History.tsx
-var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
 function roleColor(type) {
   switch (type) {
     case "user":
@@ -35270,112 +36061,20 @@ function rolePrefix(type) {
       return "    ";
   }
 }
-var History = ({ events }) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Box_default, { flexDirection: "column", paddingX: 1, children: events.map((event, index) => /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Box_default, { flexDirection: "column", marginBottom: event.type === "assistant" || event.type === "user" ? 1 : 0, children: /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Box_default, { children: [
-  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { color: roleColor(event.type), bold: true, children: rolePrefix(event.type) }),
-  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { children: "  " }),
-  /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { color: roleColor(event.type), children: event.text })
+var History = ({ events }) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Box_default, { flexDirection: "column", paddingX: 1, children: events.map((event, index) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Box_default, { flexDirection: "column", marginBottom: event.type === "assistant" || event.type === "user" ? 1 : 0, children: /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Box_default, { children: [
+  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: roleColor(event.type), bold: true, children: rolePrefix(event.type) }),
+  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { children: "  " }),
+  /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: roleColor(event.type), children: event.text })
 ] }) }, index)) });
 
 // src/components/Input.tsx
-var import_react23 = __toESM(require_react(), 1);
-
-// node_modules/ink-text-input/build/index.js
-var import_react22 = __toESM(require_react(), 1);
-function TextInput({ value: originalValue, placeholder = "", focus = true, mask, highlightPastedText = false, showCursor = true, onChange, onSubmit }) {
-  const [state, setState] = (0, import_react22.useState)({
-    cursorOffset: (originalValue || "").length,
-    cursorWidth: 0
-  });
-  const { cursorOffset, cursorWidth } = state;
-  (0, import_react22.useEffect)(() => {
-    setState((previousState) => {
-      if (!focus || !showCursor) {
-        return previousState;
-      }
-      const newValue = originalValue || "";
-      if (previousState.cursorOffset > newValue.length - 1) {
-        return {
-          cursorOffset: newValue.length,
-          cursorWidth: 0
-        };
-      }
-      return previousState;
-    });
-  }, [originalValue, focus, showCursor]);
-  const cursorActualWidth = highlightPastedText ? cursorWidth : 0;
-  const value = mask ? mask.repeat(originalValue.length) : originalValue;
-  let renderedValue = value;
-  let renderedPlaceholder = placeholder ? source_default.grey(placeholder) : void 0;
-  if (showCursor && focus) {
-    renderedPlaceholder = placeholder.length > 0 ? source_default.inverse(placeholder[0]) + source_default.grey(placeholder.slice(1)) : source_default.inverse(" ");
-    renderedValue = value.length > 0 ? "" : source_default.inverse(" ");
-    let i = 0;
-    for (const char of value) {
-      renderedValue += i >= cursorOffset - cursorActualWidth && i <= cursorOffset ? source_default.inverse(char) : char;
-      i++;
-    }
-    if (value.length > 0 && cursorOffset === value.length) {
-      renderedValue += source_default.inverse(" ");
-    }
-  }
-  use_input_default((input, key) => {
-    if (key.upArrow || key.downArrow || key.ctrl && input === "c" || key.tab || key.shift && key.tab) {
-      return;
-    }
-    if (key.return) {
-      if (onSubmit) {
-        onSubmit(originalValue);
-      }
-      return;
-    }
-    let nextCursorOffset = cursorOffset;
-    let nextValue = originalValue;
-    let nextCursorWidth = 0;
-    if (key.leftArrow) {
-      if (showCursor) {
-        nextCursorOffset--;
-      }
-    } else if (key.rightArrow) {
-      if (showCursor) {
-        nextCursorOffset++;
-      }
-    } else if (key.backspace || key.delete) {
-      if (cursorOffset > 0) {
-        nextValue = originalValue.slice(0, cursorOffset - 1) + originalValue.slice(cursorOffset, originalValue.length);
-        nextCursorOffset--;
-      }
-    } else {
-      nextValue = originalValue.slice(0, cursorOffset) + input + originalValue.slice(cursorOffset, originalValue.length);
-      nextCursorOffset += input.length;
-      if (input.length > 1) {
-        nextCursorWidth = input.length;
-      }
-    }
-    if (cursorOffset < 0) {
-      nextCursorOffset = 0;
-    }
-    if (cursorOffset > originalValue.length) {
-      nextCursorOffset = originalValue.length;
-    }
-    setState({
-      cursorOffset: nextCursorOffset,
-      cursorWidth: nextCursorWidth
-    });
-    if (nextValue !== originalValue) {
-      onChange(nextValue);
-    }
-  }, { isActive: focus });
-  return import_react22.default.createElement(Text, null, placeholder ? value.length > 0 ? renderedValue : renderedPlaceholder : renderedValue);
-}
-var build_default = TextInput;
-
-// src/components/Input.tsx
-var import_jsx_runtime3 = __toESM(require_jsx_runtime(), 1);
+var import_react25 = __toESM(require_react(), 1);
+var import_jsx_runtime4 = __toESM(require_jsx_runtime(), 1);
 var SLASH_COMMANDS = listVisibleCommands().map((command) => `/${command.name}`);
 var Input = ({ disabled, onSubmit }) => {
-  const [value, setValue] = (0, import_react23.useState)("");
-  const [suggestions, setSuggestions] = (0, import_react23.useState)([]);
-  (0, import_react23.useEffect)(() => {
+  const [value, setValue] = (0, import_react25.useState)("");
+  const [suggestions, setSuggestions] = (0, import_react25.useState)([]);
+  (0, import_react25.useEffect)(() => {
     if (value.startsWith("/")) {
       const prefix = value.split(/\s+/)[0].toLowerCase();
       setSuggestions(SLASH_COMMANDS.filter((command) => command.startsWith(prefix) && command !== prefix).slice(0, 5));
@@ -35383,11 +36082,11 @@ var Input = ({ disabled, onSubmit }) => {
       setSuggestions([]);
     }
   }, [value]);
-  return /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Box_default, { flexDirection: "column", borderStyle: "round", borderColor: "gray", paddingX: 1, children: [
-    /* @__PURE__ */ (0, import_jsx_runtime3.jsxs)(Box_default, { children: [
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { color: "cyan", children: disabled ? "\u2026" : ">" }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { children: " " }),
-      /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(
+  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { flexDirection: "column", borderStyle: "round", borderColor: "gray", paddingX: 1, children: [
+    /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { children: [
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { color: "cyan", children: disabled ? "\u2026" : ">" }),
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { children: " " }),
+      /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(
         build_default,
         {
           value,
@@ -35404,29 +36103,29 @@ var Input = ({ disabled, onSubmit }) => {
         }
       )
     ] }),
-    suggestions.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: suggestions.map((suggestion) => /* @__PURE__ */ (0, import_jsx_runtime3.jsx)(Text, { dimColor: true, children: suggestion }, suggestion)) })
+    suggestions.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Box_default, { flexDirection: "column", marginTop: 1, children: suggestions.map((suggestion) => /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Text, { dimColor: true, children: suggestion }, suggestion)) })
   ] });
 };
 
 // src/components/App.tsx
-var import_jsx_runtime4 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
 var App2 = ({ config, initialSession, initialPrompt }) => {
   const { exit } = use_app_default();
-  const [session, setSession] = (0, import_react24.useState)(initialSession);
-  const [events, setEvents] = (0, import_react24.useState)([
+  const [session, setSession] = (0, import_react26.useState)(initialSession);
+  const [events, setEvents] = (0, import_react26.useState)([
     { type: "info", text: `InfrenceX CLI ready. Type /help for commands. Ctrl+C to exit.` }
   ]);
-  const [busy, setBusy] = (0, import_react24.useState)(false);
-  const [status, setStatus] = (0, import_react24.useState)("idle");
-  const configRef = (0, import_react24.useRef)(config);
-  const sessionRef = (0, import_react24.useRef)(session);
-  (0, import_react24.useEffect)(() => {
+  const [busy, setBusy] = (0, import_react26.useState)(false);
+  const [status, setStatus] = (0, import_react26.useState)("idle");
+  const configRef = (0, import_react26.useRef)(config);
+  const sessionRef = (0, import_react26.useRef)(session);
+  (0, import_react26.useEffect)(() => {
     configRef.current = config;
   }, [config]);
-  (0, import_react24.useEffect)(() => {
+  (0, import_react26.useEffect)(() => {
     sessionRef.current = session;
   }, [session]);
-  (0, import_react24.useEffect)(() => {
+  (0, import_react26.useEffect)(() => {
     (async () => {
       try {
         await selectUsableModel(configRef.current);
@@ -35511,15 +36210,23 @@ var App2 = ({ config, initialSession, initialPrompt }) => {
       setStatus("idle");
     }
   }
-  return /* @__PURE__ */ (0, import_jsx_runtime4.jsxs)(Box_default, { flexDirection: "column", children: [
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(StatusBar, { config: configRef.current, session, status }),
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(History, { events }),
-    /* @__PURE__ */ (0, import_jsx_runtime4.jsx)(Input, { disabled: busy, onSubmit: handleSubmit })
+  return /* @__PURE__ */ (0, import_jsx_runtime5.jsxs)(Box_default, { flexDirection: "column", children: [
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(StatusBar, { config: configRef.current, session, status }),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(History, { events }),
+    /* @__PURE__ */ (0, import_jsx_runtime5.jsx)(Input, { disabled: busy, onSubmit: handleSubmit })
   ] });
 };
 
 // src/main.tsx
-var import_jsx_runtime5 = __toESM(require_jsx_runtime(), 1);
+var import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
+async function bootstrapExtensions(workspace) {
+  const [skills, plugins] = await Promise.all([loadSkills(workspace), loadPlugins()]);
+  for (const command of skillsToCommands(skills)) registerCommand(command);
+  for (const plugin of plugins) {
+    for (const command of plugin.commands ?? []) registerCommand(command);
+    for (const tool of plugin.tools ?? []) registerTool(tool);
+  }
+}
 async function execNonInteractive(prompt, options) {
   if (!prompt) throw new Error('Usage: infrencex exec "<task>"');
   const config = await loadConfig(options);
@@ -35540,7 +36247,7 @@ async function startInteractive(initialPrompt, options, resume) {
   const session = resume ? await loadSession(resume === "--last" ? "--last" : resume, config.workspace) : await createSession(config, toolNames());
   if (resume) config.model = (options.model ? String(options.model) : session.model) ?? config.model;
   if (!resume) await saveSession(session);
-  const { waitUntilExit } = render_default(/* @__PURE__ */ (0, import_jsx_runtime5.jsx)(App2, { config, initialSession: session, initialPrompt: initialPrompt || void 0 }));
+  const { waitUntilExit } = render_default(/* @__PURE__ */ (0, import_jsx_runtime6.jsx)(App2, { config, initialSession: session, initialPrompt: initialPrompt || void 0 }));
   await waitUntilExit();
 }
 async function main(argv = process19.argv.slice(2)) {
@@ -35561,10 +36268,11 @@ async function main(argv = process19.argv.slice(2)) {
   if (head === "resume") {
     return startInteractive("", options, options.last ? "--last" : positional[1]);
   }
+  const earlyConfig = await loadConfig(options);
+  await bootstrapExtensions(earlyConfig.workspace);
   if (head && findCommand(head)) {
     const command = findCommand(head);
-    const config = await loadConfig(options);
-    await command.run({ config, positional, options });
+    await command.run({ config: earlyConfig, positional, options });
     return;
   }
   return startInteractive(positional.join(" "), options);

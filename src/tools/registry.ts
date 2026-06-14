@@ -5,15 +5,29 @@ import { readFileTool } from "./readFile.js";
 import { searchFilesTool } from "./searchFiles.js";
 import { writeFileTool, replaceInFileTool } from "./writeFile.js";
 import { runCommandTool } from "./runCommand.js";
+import { cancelAgentTool, getAgentTool, listAgentsTool, spawnAgentTool, waitAgentTool } from "./subagent.js";
 
-export const TOOLS: ToolModule[] = [
+const BUILT_IN_TOOLS: ToolModule[] = [
   listFilesTool,
   readFileTool,
   searchFilesTool,
   writeFileTool,
   replaceInFileTool,
   runCommandTool,
+  spawnAgentTool,
+  waitAgentTool,
+  listAgentsTool,
+  getAgentTool,
+  cancelAgentTool,
 ];
+
+export const TOOLS: ToolModule[] = [...BUILT_IN_TOOLS];
+
+export function registerTool(tool: ToolModule): void {
+  if (TOOL_INDEX[tool.name]) return;
+  TOOLS.push(tool);
+  TOOL_INDEX[tool.name] = tool;
+}
 
 export const TOOL_INDEX: Record<string, ToolModule> = Object.fromEntries(
   TOOLS.map((tool) => [tool.name, tool]),
