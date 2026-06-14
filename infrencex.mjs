@@ -650,17 +650,61 @@ async function runAgent(session, prompt, context) {
     const recent = session.messages.length <= 90
       ? session.messages
       : [session.messages[0], ...session.messages.slice(-89)];
-    const response = await api(context.config, "/v1/chat/completions", {
-      method: "POST",
-      body: JSON.stringify({
-        model: session.model,
-        messages: recent,
-        ...(context.config.tool_protocol === "native" ? { tools: toolDefinitions(), tool_choice: "auto" } : {}),
-        max_tokens: context.config.max_tokens,
-        max_price_per_million: context.config.max_price_per_million,
-        temperature: 0.1,
-      }),
-    });
+    
+    let response;
+    let fallbackAttempted = false;
+
+    while (true) {
+      try {
+        response = await api(context.config, "/v1/chat/completions", {
+          method: "POST",
+          body: JSON.stringify({
+            model: session.model,
+            messages: recent,
+            ...(context.config.tool_protocol === "native" ? { tools: toolDefinitions(), tool_choice: "auto" } : {}),
+            max_tokens: context.config.max_tokens,
+            max_price_per_million: context.config.max_price_per_million,
+            temperature: 0.1,
+          }),
+        });
+        break;
+      } catch (error) {
+        if (fallbackAttempted || error.status === 401 || error.status === 403 || error.status === 400 || error.status === 402) {
+          throw error;
+        }
+        
+        console.error(`\nAPI Error with model ${session.model}: ${error.message}`);
+        console.error("Attempting to find an alternative model at the same or lower price...");
+        
+        try {
+          const allocation = await allocatedModels(context.config);
+          const currentModelInfo = allocation.models.find(m => m.id === session.model);
+          const taskType = currentModelInfo?.taskType ?? "chat";
+          const targetPrice = currentModelInfo?.outputPrice ?? context.config.max_price_per_million;
+          
+          const alternative = allocation.models.find(m => 
+            m.id !== session.model && 
+            m.live && 
+            m.taskType === taskType && 
+            (m.outputPrice ?? 0) <= targetPrice
+          );
+          
+          if (!alternative) {
+            console.error("No alternative model found.");
+            throw error; // Throw original error if no fallback
+          }
+          
+          console.error(`Switching model to ${alternative.id}...`);
+          session.model = alternative.id;
+          context.config.model = alternative.id;
+          fallbackAttempted = true;
+          // Automatically retry with the new model
+        } catch (fallbackError) {
+          throw error; // Throw original error if fallback logic fails
+        }
+      }
+    }
+
     const choice = response.choices?.[0];
     const assistant = choice?.message ?? { role: "assistant", content: "" };
     const nativeCalls = assistant.tool_calls ?? [];
