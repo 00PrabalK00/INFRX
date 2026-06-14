@@ -1,0 +1,127 @@
+import type { Config, Session, ToolCall } from "../types/index.js";
+import { MAX_AGENT_TURNS } from "../utils/paths.js";
+import { trimOutput } from "../utils/text.js";
+import { TOOL_INDEX, parseTextToolCalls, toolDefinitions } from "../tools/registry.js";
+import { chatWithFailover, heartbeatModel, rankAlternatives } from "../services/failover.js";
+import { saveSession } from "../services/session.js";
+
+export interface AgentEvent {
+  type: "system" | "user" | "assistant" | "tool" | "error" | "info";
+  text: string;
+  meta?: Record<string, unknown>;
+}
+
+export type EventEmitter = (event: AgentEvent) => void;
+
+export interface RunAgentOptions {
+  emit?: EventEmitter;
+  rl?: import("node:readline/promises").Interface;
+  interactive?: boolean;
+}
+
+export async function runAgent(
+  session: Session,
+  prompt: string,
+  config: Config,
+  options: RunAgentOptions = {},
+): Promise<string> {
+  const emit = options.emit ?? (() => {});
+  session.model = config.model;
+  session.messages.push({ role: "user", content: prompt });
+  await saveSession(session);
+  emit({ type: "user", text: prompt });
+
+  for (let turn = 0; turn < MAX_AGENT_TURNS; turn += 1) {
+    emit({ type: "info", text: turn === 0 ? "Working..." : "Continuing..." });
+    const recent = session.messages.length <= 90
+      ? session.messages
+      : [session.messages[0]!, ...session.messages.slice(-89)];
+
+    const heartbeat = await heartbeatModel(config, session.model);
+    if (!heartbeat.alive && heartbeat.allocation && config.failover !== false) {
+      const targetPrice = heartbeat.entry?.outputPrice ?? config.max_price_per_million ?? Infinity;
+      const taskType = heartbeat.entry?.taskType ?? "chat";
+      const alternative = rankAlternatives(heartbeat.allocation, session.model, targetPrice, taskType)[0];
+      if (alternative) {
+        emit({ type: "info", text: `heartbeat: ${session.model} offline, switching to ${alternative.id}` });
+        session.model = alternative.id;
+        config.model = alternative.id;
+      }
+    }
+
+    const { response, model: usedModel, swapped, messages: usedMessages } = await chatWithFailover(
+      config,
+      {
+        model: session.model,
+        messages: recent,
+        ...(config.tool_protocol === "native" ? { tools: toolDefinitions(), tool_choice: "auto" } : {}),
+        max_tokens: config.max_tokens,
+        max_price_per_million: config.max_price_per_million,
+        temperature: 0.1,
+      },
+      {
+        session,
+        workspace: config.workspace,
+        task: session.task,
+        nextStep: session.nextStep,
+        log: (message) => emit({ type: "info", text: message }),
+      },
+    );
+
+    if (swapped) {
+      session.model = usedModel;
+      config.model = usedModel;
+      const injected = usedMessages.find(
+        (message) => message.role === "system" && String(message.content ?? "").startsWith("[InfrenceX handoff packet]"),
+      );
+      if (injected) session.messages.splice(1, 0, injected);
+      await saveSession(session);
+    }
+
+    const choice = response.choices?.[0];
+    const assistant = choice?.message ?? { role: "assistant", content: "" };
+    const nativeCalls: ToolCall[] = assistant.tool_calls ?? [];
+    const textCalls = nativeCalls.length ? [] : parseTextToolCalls(assistant.content);
+    const calls = nativeCalls.length ? nativeCalls : textCalls;
+    session.messages.push({
+      role: "assistant",
+      content: assistant.content ?? "",
+      ...(nativeCalls.length ? { tool_calls: nativeCalls } : {}),
+    });
+    if (response.infrencex?.receipt_id) {
+      session.receipts.push({
+        id: response.infrencex.receipt_id,
+        cost_usd: response.infrencex.total_cost_usd,
+        latency_ms: response.infrencex.latency_ms,
+      });
+    }
+    await saveSession(session);
+
+    if (!calls.length) {
+      const answer = assistant.content || "(model returned no text)";
+      emit({ type: "assistant", text: answer });
+      return answer;
+    }
+
+    for (const call of calls) {
+      emit({ type: "info", text: `tool: ${call.function.name}` });
+      let output: string;
+      try {
+        const tool = TOOL_INDEX[call.function.name];
+        if (!tool) throw new Error(`Unknown tool: ${call.function.name}`);
+        const input = JSON.parse(call.function.arguments || "{}");
+        output = await tool.run(input, { config, rl: options.rl, interactive: options.interactive });
+      } catch (error: any) {
+        output = `ERROR: ${error.message}`;
+      }
+      emit({ type: "tool", text: `${call.function.name}: ${output.slice(0, 200)}` });
+      session.messages.push(
+        nativeCalls.length
+          ? { role: "tool", tool_call_id: call.id, content: trimOutput(output) }
+          : { role: "user", content: `Tool result for ${call.function.name}:\n${trimOutput(output)}` },
+      );
+      await saveSession(session);
+    }
+  }
+  throw new Error(`Agent exceeded ${MAX_AGENT_TURNS} model turns.`);
+}

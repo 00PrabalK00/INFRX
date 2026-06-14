@@ -1,0 +1,51 @@
+import type { CommandModule } from "../types/index.js";
+import { helpCommand } from "./help.js";
+import { versionCommand } from "./version.js";
+import { loginCommand, logoutCommand } from "./auth.js";
+import { modelsCommand, modelCommand } from "./models.js";
+import { chatCommand } from "./chat.js";
+import { receiptsCommand } from "./receipts.js";
+import { configCommand } from "./config.js";
+import { doctorCommand } from "./doctor.js";
+import { memoryCommand } from "./memory.js";
+import { handoffCommand } from "./handoff.js";
+import { trustCommand } from "./trust.js";
+import { statusCommand, costCommand, clearCommand, exitCommand, compactCommand } from "./session.js";
+
+export const COMMANDS: CommandModule[] = [
+  helpCommand,
+  versionCommand,
+  loginCommand,
+  logoutCommand,
+  modelsCommand,
+  modelCommand,
+  chatCommand,
+  receiptsCommand,
+  configCommand,
+  doctorCommand,
+  memoryCommand,
+  handoffCommand,
+  trustCommand,
+  statusCommand,
+  costCommand,
+  clearCommand,
+  exitCommand,
+  compactCommand,
+];
+
+export const COMMAND_INDEX: Record<string, CommandModule> = (() => {
+  const index: Record<string, CommandModule> = {};
+  for (const command of COMMANDS) {
+    index[command.name] = command;
+    for (const alias of command.aliases ?? []) index[alias] = command;
+  }
+  return index;
+})();
+
+export function findCommand(name: string): CommandModule | undefined {
+  return COMMAND_INDEX[name];
+}
+
+export function listVisibleCommands(): CommandModule[] {
+  return COMMANDS.filter((command) => !command.hidden);
+}
