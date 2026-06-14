@@ -79,8 +79,25 @@ Failover:
   the CLI auto-selects the next live model at the same task type and at
   or below the current output price, preserving the full conversation.
 
-Interactive commands:
-  /help  /status  /cost  /model [id]  /heartbeat  /permissions  /clear  /exit`;
+Interactive commands (run inside an infrencex> session):
+  /help                                  Show this list
+  /status  /cost  /permissions           Session, spend, and policy status
+  /model [id]                            List allocated models, or switch
+  /models                                Full live market listing
+  /doctor  /heartbeat                    Check gateway + active model health
+  /memory                                Show project memory
+  /memory write <note>                   Save a note to project memory
+  /memory clear                          Wipe project memory
+  /handoff <task> || <next step>         Record a handoff packet
+  /login                                 Log in with an ix_live_ key
+  /receipts                              Recent buyer receipts
+  /clear                                 Start a fresh session
+  /exit                                  Leave the CLI
+
+Continuum-style features (memory + handoff) live inside the interactive CLI
+so you do not need to leave the session. The top-level subcommands
+(infrencex memory, infrencex handoff, infrencex doctor) remain available
+for scripts and one-off use.`;
 
 function fail(message, code = 1) {
   console.error(message);
@@ -873,8 +890,72 @@ async function interactiveLoop(session, context, initialPrompt = "") {
       printAllocatedModels(await allocatedModels(context.config), context.config.model);
       continue;
     }
-    if (prompt === "/heartbeat") {
+    if (prompt === "/heartbeat" || prompt === "/doctor") {
       await doctor(context.config);
+      continue;
+    }
+    if (prompt === "/models") {
+      try {
+        await listModels(context.config);
+      } catch (error) {
+        console.error(`Error: ${error.message}`);
+      }
+      continue;
+    }
+    if (prompt === "/receipts") {
+      try {
+        await receipts(context.config);
+      } catch (error) {
+        console.error(`Error: ${error.message}`);
+      }
+      continue;
+    }
+    if (prompt === "/login") {
+      try {
+        await login(context.config, { with_api_key: true }, ["login"]);
+      } catch (error) {
+        console.error(`Error: ${error.message}`);
+      }
+      continue;
+    }
+    if (prompt === "/memory" || prompt.startsWith("/memory ")) {
+      const rest = prompt === "/memory" ? [] : prompt.slice(8).trim().split(/\s+/);
+      const sub = rest[0] ?? "show";
+      try {
+        if (sub === "show" || sub === "list") {
+          await memoryCommand(context.config, ["memory", "show"], {});
+        } else if (sub === "write" || sub === "add") {
+          const note = rest.slice(1).join(" ");
+          if (!note) {
+            console.log('Usage: /memory write <note>');
+          } else {
+            await memoryCommand(context.config, ["memory", "write", ...note.split(/\s+/)], {});
+          }
+        } else if (sub === "clear") {
+          await memoryCommand(context.config, ["memory", "clear"], {});
+        } else {
+          console.log("Usage: /memory [show|write <note>|clear]");
+        }
+      } catch (error) {
+        console.error(`Error: ${error.message}`);
+      }
+      continue;
+    }
+    if (prompt === "/handoff" || prompt.startsWith("/handoff ")) {
+      const body = prompt === "/handoff" ? "" : prompt.slice(9).trim();
+      if (!body) {
+        console.log('Usage: /handoff <task> || <next step>');
+        continue;
+      }
+      const [task, nextStep] = body.split("||").map((part) => part.trim());
+      try {
+        await handoffCommand(context.config, { task, next_step: nextStep });
+        if (task) session.task = task;
+        if (nextStep) session.nextStep = nextStep;
+        await saveSession(session);
+      } catch (error) {
+        console.error(`Error: ${error.message}`);
+      }
       continue;
     }
     if (prompt.startsWith("/model ")) {

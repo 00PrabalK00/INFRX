@@ -31,15 +31,36 @@ node "$CliScript" @args
 
 Write-Host "Installed InfrenceX CLI to $InstallDir"
 
-$pathSegments = ($env:Path -split ';') | Where-Object { $_ }
-if ($pathSegments -notcontains $InstallDir) {
-    Write-Host ""
-    Write-Host "Add $InstallDir to PATH so 'infrencex' is available globally:"
-    Write-Host "  setx PATH `"$env:Path;$InstallDir`""
+# Auto-bind PATH: read USER-scope PATH only (never touch system PATH), append, write back.
+$userPath = [Environment]::GetEnvironmentVariable("Path", "User")
+if (-not $userPath) { $userPath = "" }
+$userSegments = ($userPath -split ';') | Where-Object { $_ -and $_.Trim() -ne "" }
+
+if ($userSegments -notcontains $InstallDir) {
+    $newUserPath = if ($userSegments.Count -gt 0) {
+        ($userSegments + $InstallDir) -join ';'
+    } else {
+        $InstallDir
+    }
+    try {
+        [Environment]::SetEnvironmentVariable("Path", $newUserPath, "User")
+        Write-Host "Added $InstallDir to user PATH (persistent)."
+    } catch {
+        Write-Warning "Could not write user PATH automatically: $_"
+        Write-Host "Add manually with:"
+        Write-Host "  [Environment]::SetEnvironmentVariable('Path', `"`$([Environment]::GetEnvironmentVariable('Path','User'));$InstallDir`", 'User')"
+    }
+} else {
+    Write-Host "User PATH already contains $InstallDir"
+}
+
+# Make it usable immediately in the current session too.
+if (($env:Path -split ';') -notcontains $InstallDir) {
+    $env:Path = "$env:Path;$InstallDir"
+    Write-Host "Updated current session PATH. New shells inherit automatically."
 }
 
 Write-Host ""
 Write-Host "Next steps:"
 Write-Host "  infrencex login --with-api-key"
-Write-Host "  infrencex models"
-Write-Host "  infrencex doctor"
+Write-Host "  infrencex             # start interactive session, then type /help"

@@ -16,24 +16,45 @@ chmod 755 "$INSTALL_DIR/infrencex"
 echo "Installed InfrenceX CLI to $INSTALL_DIR/infrencex"
 
 case ":$PATH:" in
-  *":$INSTALL_DIR:"*) ;;
+  *":$INSTALL_DIR:"*)
+    PATH_NEEDS_BIND=0
+    ;;
   *)
-    echo ""
-    echo "Add $INSTALL_DIR to PATH so 'infrencex' is available globally."
-    SHELL_RC=""
-    case "${SHELL:-}" in
-      */zsh) SHELL_RC="$HOME/.zshrc" ;;
-      */bash) SHELL_RC="$HOME/.bashrc" ;;
-      */fish) SHELL_RC="$HOME/.config/fish/config.fish" ;;
-    esac
-    if [ -n "$SHELL_RC" ]; then
-      echo "  echo 'export PATH=\"$INSTALL_DIR:\$PATH\"' >> $SHELL_RC"
-    fi
+    PATH_NEEDS_BIND=1
     ;;
 esac
+
+if [ "$PATH_NEEDS_BIND" = "1" ]; then
+  SHELL_RC=""
+  EXPORT_LINE="export PATH=\"$INSTALL_DIR:\$PATH\""
+  case "${SHELL:-}" in
+    */zsh)  SHELL_RC="$HOME/.zshrc" ;;
+    */bash) SHELL_RC="$HOME/.bashrc" ;;
+    */fish) SHELL_RC="$HOME/.config/fish/config.fish"
+            EXPORT_LINE="set -gx PATH $INSTALL_DIR \$PATH" ;;
+  esac
+
+  if [ -n "$SHELL_RC" ]; then
+    mkdir -p "$(dirname "$SHELL_RC")"
+    touch "$SHELL_RC"
+    if ! grep -Fq "$INSTALL_DIR" "$SHELL_RC" 2>/dev/null; then
+      {
+        echo ""
+        echo "# Added by InfrenceX installer"
+        echo "$EXPORT_LINE"
+      } >> "$SHELL_RC"
+      echo "Added $INSTALL_DIR to PATH in $SHELL_RC"
+      echo "Open a new shell, or run: source $SHELL_RC"
+    else
+      echo "$SHELL_RC already references $INSTALL_DIR; nothing to add."
+    fi
+  else
+    echo "Could not detect shell rc; add this line to your shell config:"
+    echo "  $EXPORT_LINE"
+  fi
+fi
 
 echo ""
 echo "Next steps:"
 echo "  infrencex login --with-api-key"
-echo "  infrencex models"
-echo "  infrencex doctor"
+echo "  infrencex             # start interactive session, then type /help"
