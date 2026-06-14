@@ -36081,6 +36081,25 @@ var import_react27 = __toESM(require_react(), 1);
 init_themes();
 var import_jsx_runtime2 = __toESM(require_jsx_runtime(), 1);
 import path10 from "node:path";
+var CONTEXT_BUDGET_TOKENS = Number(process.env.INFRENCEX_CONTEXT_BUDGET ?? 128e3);
+function estimateTokens(session) {
+  let chars = 0;
+  for (const message of session.messages) {
+    const content = typeof message.content === "string" ? message.content : JSON.stringify(message.content);
+    chars += content.length;
+    if (message.tool_calls) chars += JSON.stringify(message.tool_calls).length;
+  }
+  return Math.ceil(chars / 4);
+}
+function bar(ratio, width = 18) {
+  const filled = Math.max(0, Math.min(width, Math.round(ratio * width)));
+  return "\u2588".repeat(filled) + "\u2591".repeat(width - filled);
+}
+function formatTokens(n) {
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1)}M`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1)}k`;
+  return String(n);
+}
 function statusGlyph(status) {
   switch (status) {
     case "thinking":
@@ -36124,7 +36143,28 @@ var StatusBar = ({ config, session, status }) => {
       config.project_trusted ? "trusted" : "untrusted",
       " \xB7 session ",
       session.id.slice(0, 8)
-    ] }) })
+    ] }) }),
+    (() => {
+      const tokens = estimateTokens(session);
+      const ratio = Math.min(1, tokens / CONTEXT_BUDGET_TOKENS);
+      const barColor = ratio > 0.85 ? "red" : ratio > 0.6 ? "yellow" : theme.accent;
+      return /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Box_default, { children: [
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { dimColor: true, children: "ctx " }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { color: barColor, children: bar(ratio) }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { dimColor: true, children: "  " }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsx)(Text, { children: formatTokens(tokens) }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Text, { dimColor: true, children: [
+          "/",
+          formatTokens(CONTEXT_BUDGET_TOKENS),
+          "  "
+        ] }),
+        /* @__PURE__ */ (0, import_jsx_runtime2.jsxs)(Text, { dimColor: true, children: [
+          "(",
+          Math.round(ratio * 100),
+          "%)  \xB7 /compact to summarize"
+        ] })
+      ] });
+    })()
   ] });
 };
 
@@ -36249,6 +36289,12 @@ var SelectDialog = ({ title, options, onSelect, onCancel }) => {
 
 // src/components/App.tsx
 var import_jsx_runtime6 = __toESM(require_jsx_runtime(), 1);
+var PERMISSION_PRESETS = [
+  { value: "view-only", label: "View only", description: "Read & search files. No writes. No shell.", sandbox: "read-only", approval: "on-request" },
+  { value: "edit-with-approvals", label: "Edit with approvals", description: "Writes & commands but each one requires y/N.", sandbox: "workspace-write", approval: "untrusted" },
+  { value: "make-all-edits", label: "Make all edits", description: "Writes auto-approved. Risky commands still prompt.", sandbox: "workspace-write", approval: "on-request" },
+  { value: "fully-autonomous", label: "Fully autonomous", description: "No prompts. No sandbox. Full shell access. Use with care.", sandbox: "danger-full-access", approval: "never" }
+];
 var App2 = ({ config, initialSession, initialPrompt }) => {
   const { exit } = use_app_default();
   const [session, setSession] = (0, import_react27.useState)(initialSession);
@@ -36342,13 +36388,65 @@ var App2 = ({ config, initialSession, initialPrompt }) => {
       } catch (error) {
         emit({ type: "error", text: `resume: ${error.message}` });
       }
+    } else if (kind === "permissions") {
+      const preset = PERMISSION_PRESETS.find((option) => option.value === value);
+      if (preset) {
+        configRef.current.sandbox_mode = preset.sandbox;
+        configRef.current.approval_policy = preset.approval;
+        setSession((prev) => ({ ...prev }));
+        emit({ type: "info", text: `permissions: ${preset.label} (sandbox=${preset.sandbox}, approval=${preset.approval})` });
+      }
     }
+  }
+  function openPermissionsPicker() {
+    const options = PERMISSION_PRESETS.map((preset) => {
+      const current = preset.sandbox === configRef.current.sandbox_mode && preset.approval === configRef.current.approval_policy;
+      return {
+        value: preset.value,
+        label: `${current ? "\u25CF " : "  "}${preset.label}`,
+        description: preset.description
+      };
+    });
+    setPicker({ kind: "permissions", title: "Edit permissions (\u2191\u2193 enter, or number)", options });
+  }
+  function runCompact() {
+    const session2 = sessionRef.current;
+    if (session2.messages.length <= 2) {
+      emit({ type: "info", text: "nothing to compact yet" });
+      return;
+    }
+    const before = session2.messages.length;
+    const systemMessages = session2.messages.filter((message) => message.role === "system");
+    const summary = compactMessagesForHandoff(session2.messages);
+    const compacted = {
+      ...session2,
+      messages: [
+        ...systemMessages,
+        {
+          role: "system",
+          content: `[compacted ${before} earlier messages]
+${summary}`
+        }
+      ]
+    };
+    sessionRef.current = compacted;
+    setSession(compacted);
+    saveSession(compacted).catch(() => void 0);
+    emit({ type: "info", text: `compacted ${before} messages into a summary` });
   }
   async function handleSlash(raw) {
     const [head, ...restParts] = raw.slice(1).split(/\s+/);
     if (!head) return false;
     if (head === "model" && restParts.length === 0) {
       await openModelPicker();
+      return true;
+    }
+    if (head === "permissions") {
+      openPermissionsPicker();
+      return true;
+    }
+    if (head === "compact") {
+      runCompact();
       return true;
     }
     if (head === "resume") {

@@ -10,6 +10,14 @@ import { createSession, listLocalSessions, loadSession, saveSession } from "../s
 import { allocatedModels, selectUsableModel } from "../services/models.js";
 import { findCommand } from "../commands/registry.js";
 import { toolNames } from "../tools/registry.js";
+import { compactMessagesForHandoff } from "../services/memory.js";
+
+const PERMISSION_PRESETS: Array<{ value: string; label: string; description: string; sandbox: Config["sandbox_mode"]; approval: Config["approval_policy"] }> = [
+  { value: "view-only", label: "View only", description: "Read & search files. No writes. No shell.", sandbox: "read-only", approval: "on-request" },
+  { value: "edit-with-approvals", label: "Edit with approvals", description: "Writes & commands but each one requires y/N.", sandbox: "workspace-write", approval: "untrusted" },
+  { value: "make-all-edits", label: "Make all edits", description: "Writes auto-approved. Risky commands still prompt.", sandbox: "workspace-write", approval: "on-request" },
+  { value: "fully-autonomous", label: "Fully autonomous", description: "No prompts. No sandbox. Full shell access. Use with care.", sandbox: "danger-full-access", approval: "never" },
+];
 
 interface Props {
   config: Config;
@@ -17,7 +25,7 @@ interface Props {
   initialPrompt?: string;
 }
 
-type PickerKind = "model" | "resume" | null;
+type PickerKind = "model" | "resume" | "permissions" | null;
 interface PickerState {
   kind: PickerKind;
   title: string;
@@ -127,7 +135,52 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
       } catch (error: any) {
         emit({ type: "error", text: `resume: ${error.message}` });
       }
+    } else if (kind === "permissions") {
+      const preset = PERMISSION_PRESETS.find((option) => option.value === value);
+      if (preset) {
+        configRef.current.sandbox_mode = preset.sandbox;
+        configRef.current.approval_policy = preset.approval;
+        setSession((prev) => ({ ...prev }));
+        emit({ type: "info", text: `permissions: ${preset.label} (sandbox=${preset.sandbox}, approval=${preset.approval})` });
+      }
     }
+  }
+
+  function openPermissionsPicker() {
+    const options: SelectOption[] = PERMISSION_PRESETS.map((preset) => {
+      const current = preset.sandbox === configRef.current.sandbox_mode && preset.approval === configRef.current.approval_policy;
+      return {
+        value: preset.value,
+        label: `${current ? "● " : "  "}${preset.label}`,
+        description: preset.description,
+      };
+    });
+    setPicker({ kind: "permissions", title: "Edit permissions (↑↓ enter, or number)", options });
+  }
+
+  function runCompact() {
+    const session = sessionRef.current;
+    if (session.messages.length <= 2) {
+      emit({ type: "info", text: "nothing to compact yet" });
+      return;
+    }
+    const before = session.messages.length;
+    const systemMessages = session.messages.filter((message) => message.role === "system");
+    const summary = compactMessagesForHandoff(session.messages);
+    const compacted = {
+      ...session,
+      messages: [
+        ...systemMessages,
+        {
+          role: "system" as const,
+          content: `[compacted ${before} earlier messages]\n${summary}`,
+        },
+      ],
+    };
+    sessionRef.current = compacted;
+    setSession(compacted);
+    saveSession(compacted).catch(() => undefined);
+    emit({ type: "info", text: `compacted ${before} messages into a summary` });
   }
 
   async function handleSlash(raw: string): Promise<boolean> {
@@ -135,6 +188,14 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
     if (!head) return false;
     if (head === "model" && restParts.length === 0) {
       await openModelPicker();
+      return true;
+    }
+    if (head === "permissions") {
+      openPermissionsPicker();
+      return true;
+    }
+    if (head === "compact") {
+      runCompact();
       return true;
     }
     if (head === "resume") {
