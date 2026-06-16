@@ -14,6 +14,12 @@ export interface Config {
   workspace: string;
   project_trusted: boolean;
   failover?: boolean;
+  // Plan-first mode: the agent emits a plan + asks for confirmation
+  // before executing tools. Hermes-style.
+  plan_mode?: boolean;
+  // Persona preset that swaps the system prompt prelude. Built-ins:
+  // default | coder | researcher | sysadmin | reviewer.
+  persona?: string;
 }
 
 export interface Message {

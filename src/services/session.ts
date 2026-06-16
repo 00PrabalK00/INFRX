@@ -42,10 +42,17 @@ export async function createSession(config: Config, toolNames: string[]): Promis
         })
         .join("\n")
     : "";
-  const system = `You are InfrenceX CLI, a local coding agent.
-Work inside the active repository. Inspect before editing. Make focused changes. Run useful checks. Continue until the task is genuinely complete.
+  // Persona prelude (Hermes-style). Default carries the original
+  // CLI agent prompt; other personas swap the opening role.
+  const personaKey = config.persona ?? "default";
+  const { PERSONAS } = await import("../commands/persona.js");
+  const prelude = (PERSONAS[personaKey] ?? PERSONAS.default).prelude;
+  const planBlock = config.plan_mode
+    ? "\nPLAN MODE: first emit a concise plan as plain text. Wait for the user to confirm before invoking any tool. After confirmation, execute the plan step by step."
+    : "";
+  const system = `${prelude}
 Use tools to read, search, edit, and test. Never claim a tool action happened unless you used the tool and saw its result.
-Do not expose secrets. Do not make destructive changes unless the user clearly requested them.
+Do not expose secrets. Do not make destructive changes unless the user clearly requested them.${planBlock}
 Active workspace: ${config.workspace}
 Sandbox mode: ${config.sandbox_mode}
 Approval policy: ${config.approval_policy}

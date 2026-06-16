@@ -5,6 +5,7 @@ import { TOOL_INDEX, parseTextToolCalls, toolDefinitions } from "../tools/regist
 import { chatWithFailover, heartbeatModel, rankAlternatives } from "../services/failover.js";
 import { saveSession } from "../services/session.js";
 import { compactMessagesForHandoff } from "../services/memory.js";
+import { formatErrors, validateAgainstSchema } from "../utils/jsonschema.js";
 
 // Auto-compact threshold. Once the session exceeds this many bytes of
 // raw message content (rough proxy for tokens × 4), we summarize older
@@ -141,8 +142,26 @@ export async function runAgent(
       try {
         const tool = TOOL_INDEX[call.function.name];
         if (!tool) throw new Error(`Unknown tool: ${call.function.name}`);
-        const input = JSON.parse(call.function.arguments || "{}");
-        output = await tool.run(input, { config, rl: options.rl, interactive: options.interactive });
+        let input: unknown;
+        try {
+          input = JSON.parse(call.function.arguments || "{}");
+        } catch (parseErr) {
+          throw new Error(
+            `arguments not valid JSON. Re-emit the call with a strict JSON object that matches the schema: ` +
+            JSON.stringify(tool.schema),
+          );
+        }
+        // Hermes-style schema validation BEFORE execution. Bad calls
+        // never touch the filesystem / network. The error message is
+        // structured so the model can self-correct on the next turn.
+        const violations = validateAgainstSchema(input, tool.schema, "$");
+        if (violations.length) {
+          throw new Error(
+            `arguments failed schema validation for ${tool.name}:\n${formatErrors(violations)}\n` +
+            `Schema: ${JSON.stringify(tool.schema)}`,
+          );
+        }
+        output = await tool.run(input as any, { config, rl: options.rl, interactive: options.interactive });
       } catch (error: any) {
         output = `ERROR: ${error.message}`;
       }
