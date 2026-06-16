@@ -13,6 +13,39 @@ const RETRYABLE_ERROR_CODES = new Set([
   "rate_limited",
 ]);
 
+// Same-model retry policy. Three attempts with short backoff so a brief
+// upstream 502 doesn't immediately escalate to a model swap.
+const SAME_MODEL_ATTEMPTS = 3;
+const SAME_MODEL_BACKOFF_MS = [800, 2_000, 4_000];
+
+async function withSameModelRetries<T>(
+  run: () => Promise<T>,
+  log: (msg: string) => void,
+): Promise<T> {
+  let lastError: unknown;
+  for (let i = 0; i < SAME_MODEL_ATTEMPTS; i += 1) {
+    try {
+      return await run();
+    } catch (error) {
+      lastError = error;
+      if (!isFailoverEligible(error as Error)) throw error;
+      if (i === SAME_MODEL_ATTEMPTS - 1) break;
+      const delay = SAME_MODEL_BACKOFF_MS[i] ?? 4_000;
+      log(`upstream blip (${shortErrorMessage(error)}) — retrying in ${Math.round(delay / 1000)}s…`);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+  throw lastError;
+}
+
+// Trim noisy error messages (HTML pages, multi-line stacks) to a single
+// scannable line for log output.
+function shortErrorMessage(error: unknown): string {
+  const raw = (error as { message?: string } | null)?.message ?? String(error);
+  if (/<!doctype|<html/i.test(raw)) return "upstream HTML error page";
+  return raw.replace(/\s+/g, " ").slice(0, 160);
+}
+
 export function isFailoverEligible(error: ApiError | Error | undefined): boolean {
   const apiError = error as ApiError | undefined;
   if (apiError?.code && RETRYABLE_ERROR_CODES.has(apiError.code)) return true;
@@ -94,10 +127,16 @@ export async function chatWithFailover(
   for (let attempt = 0; attempt <= maxSwaps; attempt += 1) {
     triedModels.add(currentModel);
     try {
-      const response = await api(config, "/v1/chat/completions", {
-        method: "POST",
-        body: JSON.stringify({ ...payload, model: currentModel, messages }),
-      });
+      // Each attempt at a model retries the same upstream a couple of times
+      // before falling over. Catches transient Cloudflare 502s / brief
+      // provider hiccups without escalating to a model swap.
+      const response = await withSameModelRetries(
+        () => api(config, "/v1/chat/completions", {
+          method: "POST",
+          body: JSON.stringify({ ...payload, model: currentModel, messages }),
+        }),
+        (msg) => log(msg),
+      );
       if (currentModel !== payload.model) {
         config.model = currentModel;
         if (session) session.model = currentModel;
@@ -107,7 +146,7 @@ export async function chatWithFailover(
       lastError = error;
       if (disabled || !isFailoverEligible(error) || attempt >= maxSwaps) throw error;
 
-      log(`provider error on ${currentModel}: ${error.message}`);
+      log(`provider error on ${currentModel}: ${shortErrorMessage(error)}`);
       const allocation = await allocatedModels(config).catch(() => null);
       if (!allocation) throw error;
       const live = allocation.models.find((model) => model.id === currentModel);

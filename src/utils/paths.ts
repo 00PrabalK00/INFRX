@@ -9,4 +9,4 @@ export const SESSION_DIR = path.join(HOME_DIR, "sessions");
 
 export const MAX_TOOL_OUTPUT = 60_000;
 export const MAX_AGENT_TURNS = 40;
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.1";

@@ -4,6 +4,10 @@ import type { Config, Session } from "../types/index.js";
 import { StatusBar } from "./StatusBar.js";
 import { History } from "./History.js";
 import { Input } from "./Input.js";
+import { SponsoredLine, adsEligibleInCurrentEnv } from "./SponsoredLine.js";
+import { openAd, selectAd, verifyAd, type SponsoredMessage } from "../services/adClient.js";
+import { randomUUID } from "node:crypto";
+import { VERSION } from "../utils/paths.js";
 import { SelectDialog, type SelectOption } from "./dialogs/SelectDialog.js";
 import { type AgentEvent, runAgent } from "../state/agent.js";
 import { createSession, listLocalSessions, loadSession, saveSession } from "../services/session.js";
@@ -41,8 +45,12 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<"idle" | "thinking" | "tool" | "error">("idle");
   const [picker, setPicker] = useState<PickerState | null>(null);
+  const [ad, setAd] = useState<SponsoredMessage | null>(null);
+  const [adEarned, setAdEarned] = useState<number>(0);
   const configRef = useRef(config);
   const sessionRef = useRef(session);
+  const activeAdRef = useRef<SponsoredMessage | null>(null);
+  const adShownAtRef = useRef<number>(0);
 
   useEffect(() => {
     configRef.current = config;
@@ -64,9 +72,40 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Best-effort update check. Never blocks, never enforces — just a one-line
+  // banner that prints once at boot if the gateway advertises a newer CLI.
+  useEffect(() => {
+    (async () => {
+      try {
+        const gateway = String(configRef.current.gateway).replace(/\/$/, "");
+        const res = await fetch(`${gateway}/api/cli/version`, {
+          signal: AbortSignal.timeout(2_000),
+        });
+        if (!res.ok) return;
+        const body = (await res.json()) as { data?: { version?: string; downloadUrl?: string } };
+        const latest = body.data?.version;
+        const url = body.data?.downloadUrl;
+        if (latest && latest !== VERSION) {
+          emit({
+            type: "info",
+            text: `update: infrencex CLI ${latest} available (you have ${VERSION}). curl -fsSL ${url ?? "https://infrencex.com/downloads/infrencex-cli.mjs"} -o ~/.local/bin/infrencex`,
+          });
+        }
+      } catch {
+        /* offline / blocked / older gateway — ignore */
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useInput((input, key) => {
     if (picker) return;
     if (key.ctrl && input === "c") exit();
+    if (input === "o" && activeAdRef.current) {
+      const adToOpen = activeAdRef.current;
+      void openAd(configRef.current, adToOpen);
+      emit({ type: "info", text: `opened ${adToOpen.destinationUrl}` });
+    }
   });
 
   function emit(event: AgentEvent) {
@@ -264,6 +303,23 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
     }
     setBusy(true);
     setStatus("thinking");
+    setAdEarned(0);
+    setAd(null);
+    activeAdRef.current = null;
+
+    // Kick off ad selection in parallel with the agent run. The selection
+    // service is bounded to 100 ms server-side; even if it stalls beyond
+    // that, the inference is already underway.
+    const adRequestId = randomUUID();
+    if (adsEligibleInCurrentEnv()) {
+      void selectAd(configRef.current, adRequestId, "1.0.0").then((picked) => {
+        if (!picked) return;
+        activeAdRef.current = picked;
+        adShownAtRef.current = Date.now();
+        setAd(picked);
+      });
+    }
+
     try {
       await runAgent(sessionRef.current, value, configRef.current, {
         emit,
@@ -275,6 +331,34 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
     } finally {
       setBusy(false);
       setStatus("idle");
+      // Verify the impression once it's been on screen long enough. The
+      // server enforces the same minimum visibility, so any race here just
+      // rejects rather than over-crediting.
+      const currentAd = activeAdRef.current;
+      if (currentAd) {
+        const visibleMs = Date.now() - adShownAtRef.current;
+        const waitMore = Math.max(0, currentAd.minimumVisibleMs - visibleMs);
+        setTimeout(async () => {
+          const result = await verifyAd(
+            configRef.current,
+            currentAd,
+            Date.now() - adShownAtRef.current,
+          );
+          if (result && result.creditedUsd > 0) {
+            setAdEarned(result.creditedUsd);
+            emit({
+              type: "info",
+              text: `You earned $${result.creditedUsd.toFixed(3)} in sponsored inference credit.`,
+            });
+          }
+          // Keep the ad on screen until the verify call returns so users see
+          // both the line and the earned message together.
+          setTimeout(() => {
+            setAd(null);
+            activeAdRef.current = null;
+          }, 1500);
+        }, waitMore);
+      }
     }
   }
 
@@ -282,6 +366,7 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
     <Box flexDirection="column">
       <StatusBar config={configRef.current} session={session} status={status} />
       <History events={events} />
+      <SponsoredLine ad={ad} earnedUsd={adEarned} />
       {picker ? (
         <SelectDialog
           title={picker.title}

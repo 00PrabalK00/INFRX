@@ -15,6 +15,7 @@ import { syncCommand } from "./sync.js";
 import { agentsCommand } from "./agents.js";
 import { initCommand, themeCommand } from "./init.js";
 import { skillsCommand, pluginsCommand } from "./skills.js";
+import { adsCommand } from "./ads.js";
 
 const BUILT_IN_COMMANDS: CommandModule[] = [
   helpCommand,
@@ -41,6 +42,7 @@ const BUILT_IN_COMMANDS: CommandModule[] = [
   themeCommand,
   skillsCommand,
   pluginsCommand,
+  adsCommand,
 ];
 
 export const COMMANDS: CommandModule[] = [...BUILT_IN_COMMANDS];

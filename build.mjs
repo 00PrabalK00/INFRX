@@ -10,10 +10,11 @@ const watch = process.argv.includes("--watch");
 const outFile = path.join(__dirname, "dist", "infrencex-cli.mjs");
 await mkdir(path.dirname(outFile), { recursive: true });
 
+// Banner intentionally does NOT advertise a source repo URL — the bundle
+// is the only artifact the user is meant to see.
 const banner = {
   js: [
     "#!/usr/bin/env node",
-    "// InfrenceX CLI — bundled. Source: https://github.com/00PrabalK00/infrencex/tree/main/cli",
     "import { createRequire as __cli_createRequire } from 'node:module';",
     "const require = __cli_createRequire(import.meta.url);",
   ].join("\n"),
@@ -47,8 +48,19 @@ const config = {
   ],
   loader: { ".tsx": "tsx", ".ts": "ts" },
   legalComments: "none",
-  minify: false,
+  // Production bundle: full minify + identifier/property mangle so the
+  // downloaded artifact stays unreadable even after a beautifier pass.
+  // Underscore-prefixed properties get renamed; external API surfaces
+  // (no leading underscore) survive untouched.
+  minify: true,
+  minifyIdentifiers: true,
+  minifySyntax: true,
+  minifyWhitespace: true,
+  mangleProps: /^_/,
+  treeShaking: true,
+  drop: ["debugger"],
   sourcemap: false,
+  keepNames: false,
   logLevel: "info",
 };
 
