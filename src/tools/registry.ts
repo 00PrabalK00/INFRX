@@ -6,6 +6,8 @@ import { searchFilesTool } from "./searchFiles.js";
 import { writeFileTool, replaceInFileTool } from "./writeFile.js";
 import { runCommandTool } from "./runCommand.js";
 import { cancelAgentTool, getAgentTool, listAgentsTool, spawnAgentTool, waitAgentTool } from "./subagent.js";
+import { todoReadTool, todoWriteTool } from "./todo.js";
+import { webFetchTool } from "./webFetch.js";
 
 const BUILT_IN_TOOLS: ToolModule[] = [
   listFilesTool,
@@ -14,6 +16,9 @@ const BUILT_IN_TOOLS: ToolModule[] = [
   writeFileTool,
   replaceInFileTool,
   runCommandTool,
+  todoWriteTool,
+  todoReadTool,
+  webFetchTool,
   spawnAgentTool,
   waitAgentTool,
   listAgentsTool,

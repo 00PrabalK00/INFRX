@@ -2,16 +2,24 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { ToolModule } from "../types/index.js";
 import { resolveToolPath } from "./paths.js";
+import { previewDiff } from "../utils/diff.js";
 
-async function askApproval(ctx: { rl?: import("node:readline/promises").Interface; interactive?: boolean }, question: string): Promise<boolean> {
+async function askApproval(
+  ctx: { rl?: import("node:readline/promises").Interface; interactive?: boolean },
+  question: string,
+  diff?: string,
+): Promise<boolean> {
   if (!ctx.interactive || !ctx.rl) return false;
+  if (diff) {
+    console.error("\n" + diff + "\n");
+  }
   const answer = await ctx.rl.question(`${question} [y/N] `);
   return /^y(es)?$/i.test(answer.trim());
 }
 
 export const writeFileTool: ToolModule = {
   name: "write_file",
-  description: "Create or completely replace a UTF-8 text file.",
+  description: "Create or completely replace a UTF-8 text file. Shows a diff preview before applying when approvals are required.",
   schema: {
     type: "object",
     required: ["path", "content"],
@@ -20,18 +28,24 @@ export const writeFileTool: ToolModule = {
   async run(input, ctx) {
     if (ctx.config.sandbox_mode === "read-only") throw new Error("File writes are disabled in read-only mode.");
     const target = await resolveToolPath(ctx.config, input.path, true);
-    if (ctx.config.approval_policy === "untrusted" && !(await askApproval(ctx, `Allow write_file on ${path.relative(ctx.config.workspace, target)}?`))) {
-      throw new Error("User denied file edit.");
+    const rel = path.relative(ctx.config.workspace, target);
+    let priorContent = "";
+    try { priorContent = await readFile(target, "utf8"); } catch {}
+    if (ctx.config.approval_policy === "untrusted") {
+      const diff = previewDiff(priorContent, input.content);
+      if (!(await askApproval(ctx, `Allow write_file on ${rel}?`, diff))) {
+        throw new Error("User denied file edit.");
+      }
     }
     await mkdir(path.dirname(target), { recursive: true });
     await writeFile(target, input.content, "utf8");
-    return `Wrote ${Buffer.byteLength(input.content)} bytes to ${path.relative(ctx.config.workspace, target)}.`;
+    return `Wrote ${Buffer.byteLength(input.content)} bytes to ${rel}.`;
   },
 };
 
 export const replaceInFileTool: ToolModule = {
   name: "replace_in_file",
-  description: "Replace one exact text occurrence in a UTF-8 file.",
+  description: "Replace one exact text occurrence in a UTF-8 file. Shows a diff preview before applying when approvals are required.",
   schema: {
     type: "object",
     required: ["path", "old_text", "new_text"],
@@ -40,13 +54,18 @@ export const replaceInFileTool: ToolModule = {
   async run(input, ctx) {
     if (ctx.config.sandbox_mode === "read-only") throw new Error("File writes are disabled in read-only mode.");
     const target = await resolveToolPath(ctx.config, input.path, true);
-    if (ctx.config.approval_policy === "untrusted" && !(await askApproval(ctx, `Allow replace_in_file on ${path.relative(ctx.config.workspace, target)}?`))) {
-      throw new Error("User denied file edit.");
-    }
+    const rel = path.relative(ctx.config.workspace, target);
     const content = await readFile(target, "utf8");
     const occurrences = content.split(input.old_text).length - 1;
     if (occurrences !== 1) throw new Error(`Expected old_text exactly once, found ${occurrences} occurrences.`);
-    await writeFile(target, content.replace(input.old_text, input.new_text), "utf8");
-    return `Updated ${path.relative(ctx.config.workspace, target)}.`;
+    const updated = content.replace(input.old_text, input.new_text);
+    if (ctx.config.approval_policy === "untrusted") {
+      const diff = previewDiff(content, updated);
+      if (!(await askApproval(ctx, `Allow replace_in_file on ${rel}?`, diff))) {
+        throw new Error("User denied file edit.");
+      }
+    }
+    await writeFile(target, updated, "utf8");
+    return `Updated ${rel}.`;
   },
 };

@@ -10,10 +10,11 @@ import { randomUUID } from "node:crypto";
 import { VERSION } from "../utils/paths.js";
 import { SelectDialog, type SelectOption } from "./dialogs/SelectDialog.js";
 import { type AgentEvent, runAgent } from "../state/agent.js";
+import { expandRefs } from "../utils/refs.js";
+import { toolNames } from "../tools/registry.js";
 import { createSession, listLocalSessions, loadSession, saveSession } from "../services/session.js";
 import { allocatedModels, selectUsableModel } from "../services/models.js";
 import { findCommand } from "../commands/registry.js";
-import { toolNames } from "../tools/registry.js";
 import { compactMessagesForHandoff } from "../services/memory.js";
 
 const PERMISSION_PRESETS: Array<{ value: string; label: string; description: string; sandbox: Config["sandbox_mode"]; approval: Config["approval_policy"] }> = [
@@ -39,9 +40,30 @@ interface PickerState {
 export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) => {
   const { exit } = useApp();
   const [session, setSession] = useState<Session>(initialSession);
-  const [events, setEvents] = useState<AgentEvent[]>([
-    { type: "info", text: `InfrenceX CLI ready. /help for commands, /model to pick a model, /resume to switch sessions. Ctrl+C to exit.` },
-  ]);
+  const [events, setEvents] = useState<AgentEvent[]>(() => {
+    // ASCII logo + working-with banner. Renders once at startup.
+    // Same vibe as Claude Code / Hermes Agent: who you are, what
+    // you're talking to, where you're operating.
+    const logo = [
+      "  ___        __                       __  __",
+      " |_ _|_ __  / _|_ __ ___ _ __   ___ __\\ \\/ /",
+      "  | || '_ \\| |_| '__/ _ \\ '_ \\ / __/ _ \\\\  / ",
+      "  | || | | |  _| | |  __/ | | | (_|  __//  \\ ",
+      " |___|_| |_|_| |_|  \\___|_| |_|\\___\\___/_/\\_\\",
+    ].join("\n");
+    const info = [
+      `model: ${config.model}`,
+      `workspace: ${config.workspace}`,
+      `sandbox: ${config.sandbox_mode}   approval: ${config.approval_policy}`,
+      `gateway: ${config.gateway}`,
+      `tools: ${toolNames().length} loaded   tip: type @path to attach a file`,
+    ].join("\n");
+    return [
+      { type: "info", text: logo },
+      { type: "info", text: info },
+      { type: "info", text: `/help for commands · /model to switch · /resume to load a past session · Ctrl+C to exit.` },
+    ];
+  });
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<"idle" | "thinking" | "tool" | "error">("idle");
   const [picker, setPicker] = useState<PickerState | null>(null);
@@ -321,7 +343,18 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
     }
 
     try {
-      await runAgent(sessionRef.current, value, configRef.current, {
+      // Expand @file references (opencode-style). File contents get
+      // inlined at the end of the prompt; non-existent paths surface
+      // as [unreadable] markers so the model knows.
+      const expanded = await expandRefs(value, configRef.current);
+      for (const ref of expanded.refs) {
+        if (ref.ok) {
+          emit({ type: "info", text: `attached @${ref.ref} (${ref.bytes ?? 0} bytes${ref.truncated ? ", truncated" : ""})` });
+        } else {
+          emit({ type: "error", text: `@${ref.ref}: ${ref.reason}` });
+        }
+      }
+      await runAgent(sessionRef.current, expanded.prompt, configRef.current, {
         emit,
         interactive: true,
       });

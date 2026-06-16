@@ -4,6 +4,37 @@ import { trimOutput } from "../utils/text.js";
 import { TOOL_INDEX, parseTextToolCalls, toolDefinitions } from "../tools/registry.js";
 import { chatWithFailover, heartbeatModel, rankAlternatives } from "../services/failover.js";
 import { saveSession } from "../services/session.js";
+import { compactMessagesForHandoff } from "../services/memory.js";
+
+// Auto-compact threshold. Once the session exceeds this many bytes of
+// raw message content (rough proxy for tokens × 4), we summarize older
+// turns before the next request. Keeps long sessions cheap and inside
+// the model's context window. Opencode does the same trick.
+const AUTO_COMPACT_BYTES = 200_000;
+
+function approxBytes(messages: { content: string; tool_calls?: unknown }[]): number {
+  let total = 0;
+  for (const m of messages) {
+    total += String(m.content ?? "").length;
+    if (m.tool_calls) total += JSON.stringify(m.tool_calls).length;
+  }
+  return total;
+}
+
+function autoCompact(session: { messages: any[] }, emit: (e: any) => void) {
+  if (session.messages.length < 12) return;
+  const size = approxBytes(session.messages);
+  if (size < AUTO_COMPACT_BYTES) return;
+  const summary = compactMessagesForHandoff(session.messages);
+  const head = session.messages.find((m: any) => m.role === "system");
+  const lastUser = [...session.messages].reverse().find((m: any) => m.role === "user");
+  const kept: any[] = [];
+  if (head) kept.push(head);
+  kept.push({ role: "system", content: `[auto-compacted earlier conversation]\n${summary}` });
+  if (lastUser) kept.push(lastUser);
+  session.messages = kept;
+  emit({ type: "info", text: `auto-compacted: ${size.toLocaleString()} bytes → ${approxBytes(kept).toLocaleString()} bytes` });
+}
 
 export interface AgentEvent {
   type: "system" | "user" | "assistant" | "tool" | "error" | "info";
@@ -33,6 +64,7 @@ export async function runAgent(
 
   for (let turn = 0; turn < MAX_AGENT_TURNS; turn += 1) {
     emit({ type: "info", text: turn === 0 ? "Working..." : "Continuing..." });
+    autoCompact(session, emit);
     const recent = session.messages.length <= 90
       ? session.messages
       : [session.messages[0]!, ...session.messages.slice(-89)];
