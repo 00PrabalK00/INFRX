@@ -25,26 +25,21 @@ async function readSkillFile(file: string): Promise<SkillFile | null> {
   }
 }
 
-async function loadDir(dir: string): Promise<SkillFile[]> {
+async function loadDir(dir: string, depth = 0): Promise<SkillFile[]> {
+  if (depth > 4) return [];
   try {
     const entries = await readdir(dir, { withFileTypes: true });
     const files: string[] = [];
+    const subdirs: string[] = [];
     for (const entry of entries) {
+      if (entry.name.startsWith(".")) continue;
       const target = path.join(dir, entry.name);
-      if (entry.isFile() && /\.(md|txt)$/i.test(entry.name)) files.push(target);
-      if (entry.isDirectory()) {
-        try {
-          const inner = await readdir(target);
-          for (const innerName of inner) {
-            if (/^skill\.(md|txt)$/i.test(innerName)) files.push(path.join(target, innerName));
-          }
-        } catch {
-          // ignore
-        }
-      }
+      if (entry.isFile() && /\.(md|mdc|txt)$/i.test(entry.name)) files.push(target);
+      else if (entry.isDirectory()) subdirs.push(target);
     }
     const items = await Promise.all(files.map(readSkillFile));
-    return items.filter((item): item is SkillFile => Boolean(item));
+    const sub = await Promise.all(subdirs.map((target) => loadDir(target, depth + 1)));
+    return [...items.filter((item): item is SkillFile => Boolean(item)), ...sub.flat()];
   } catch (error: any) {
     if (error?.code === "ENOENT") return [];
     throw error;

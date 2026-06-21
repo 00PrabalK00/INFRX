@@ -14,10 +14,27 @@ function printStatus(session: Session | undefined, config: { workspace: string; 
 
 export const statusCommand: CommandModule = {
   name: "status",
-  aliases: ["permissions"],
   description: "Show current session, workspace, model, sandbox, and spend.",
   run(ctx) {
     printStatus(ctx.session, ctx.config);
+  },
+};
+
+export const permissionsCommand: CommandModule = {
+  name: "permissions",
+  description: "Edit sandbox / approval policy (interactive picker).",
+  interactiveOnly: true,
+  run() {
+    // App intercepts this in handleSlash to open the picker.
+  },
+};
+
+export const resumeCommand: CommandModule = {
+  name: "resume",
+  description: "Resume a past session (interactive picker, or pass an id).",
+  interactiveOnly: true,
+  run() {
+    // App intercepts this in handleSlash.
   },
 };
 

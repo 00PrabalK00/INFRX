@@ -10,13 +10,15 @@ import { doctorCommand } from "./doctor.js";
 import { memoryCommand } from "./memory.js";
 import { handoffCommand } from "./handoff.js";
 import { trustCommand } from "./trust.js";
-import { statusCommand, costCommand, clearCommand, exitCommand, compactCommand } from "./session.js";
+import { statusCommand, costCommand, clearCommand, exitCommand, compactCommand, permissionsCommand, resumeCommand } from "./session.js";
 import { syncCommand } from "./sync.js";
 import { agentsCommand } from "./agents.js";
 import { initCommand, themeCommand } from "./init.js";
 import { skillsCommand, pluginsCommand } from "./skills.js";
 import { adsCommand } from "./ads.js";
 import { personaCommand, planCommand } from "./persona.js";
+import { tasksCommand } from "./tasks.js";
+import { routeCommand } from "./route.js";
 
 const BUILT_IN_COMMANDS: CommandModule[] = [
   helpCommand,
@@ -33,6 +35,8 @@ const BUILT_IN_COMMANDS: CommandModule[] = [
   handoffCommand,
   trustCommand,
   statusCommand,
+  permissionsCommand,
+  resumeCommand,
   costCommand,
   clearCommand,
   exitCommand,
@@ -46,6 +50,8 @@ const BUILT_IN_COMMANDS: CommandModule[] = [
   adsCommand,
   personaCommand,
   planCommand,
+  tasksCommand,
+  routeCommand,
 ];
 
 export const COMMANDS: CommandModule[] = [...BUILT_IN_COMMANDS];

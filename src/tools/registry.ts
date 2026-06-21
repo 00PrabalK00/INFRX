@@ -8,6 +8,40 @@ import { runCommandTool } from "./runCommand.js";
 import { cancelAgentTool, getAgentTool, listAgentsTool, spawnAgentTool, waitAgentTool } from "./subagent.js";
 import { todoReadTool, todoWriteTool } from "./todo.js";
 import { webFetchTool } from "./webFetch.js";
+import { repoDependenciesTool, repoRecentEditsTool, repoSymbolsTool } from "./repoIndex.js";
+import { applyPatchTool } from "./applyPatch.js";
+import { verifyAllTool, verifyBuildTool, verifyLintTool, verifyTestTool, verifyTypecheckTool } from "./verify.js";
+import { taskListTool, taskOpenTool, taskShowTool, taskUpdateTool } from "./task.js";
+import {
+  gitCommitTool,
+  gitDiffTool,
+  gitLogTool,
+  gitPushTool,
+  gitShowTool,
+  gitStatusTool,
+  githubIssueViewTool,
+  githubPrTool,
+} from "./git.js";
+import {
+  taskEnvArtifactTool,
+  taskEnvContainerExecTool,
+  taskEnvContainerStartTool,
+  taskEnvContainerStatusTool,
+  taskEnvContainerStopTool,
+  taskEnvCreateTool,
+  taskEnvDestroyTool,
+  taskEnvExecTool,
+  taskEnvShowTool,
+} from "./taskEnv.js";
+import {
+  astAddImportTool,
+  astRemoveImportTool,
+  astRenameSymbolTool,
+  astReplaceFunctionBodyTool,
+} from "./astPatch.js";
+import { browserCheckTool } from "./browser.js";
+import { dbQueryTool, httpFetchTool, jiraIssueTool, linearIssueTool, slackPostTool } from "./connectors.js";
+import { semanticSearchTool } from "./semantic.js";
 
 const BUILT_IN_TOOLS: ToolModule[] = [
   listFilesTool,
@@ -15,7 +49,48 @@ const BUILT_IN_TOOLS: ToolModule[] = [
   searchFilesTool,
   writeFileTool,
   replaceInFileTool,
+  applyPatchTool,
   runCommandTool,
+  verifyTypecheckTool,
+  verifyTestTool,
+  verifyLintTool,
+  verifyBuildTool,
+  verifyAllTool,
+  repoSymbolsTool,
+  repoRecentEditsTool,
+  repoDependenciesTool,
+  taskOpenTool,
+  taskUpdateTool,
+  taskShowTool,
+  taskListTool,
+  gitStatusTool,
+  gitDiffTool,
+  gitLogTool,
+  gitShowTool,
+  gitCommitTool,
+  gitPushTool,
+  githubPrTool,
+  githubIssueViewTool,
+  taskEnvCreateTool,
+  taskEnvExecTool,
+  taskEnvShowTool,
+  taskEnvDestroyTool,
+  taskEnvArtifactTool,
+  taskEnvContainerStatusTool,
+  taskEnvContainerStartTool,
+  taskEnvContainerExecTool,
+  taskEnvContainerStopTool,
+  astAddImportTool,
+  astRemoveImportTool,
+  astRenameSymbolTool,
+  astReplaceFunctionBodyTool,
+  semanticSearchTool,
+  browserCheckTool,
+  linearIssueTool,
+  jiraIssueTool,
+  slackPostTool,
+  httpFetchTool,
+  dbQueryTool,
   todoWriteTool,
   todoReadTool,
   webFetchTool,

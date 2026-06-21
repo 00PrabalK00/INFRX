@@ -1,6 +1,7 @@
 import React from "react";
 import { Box, Text } from "ink";
 import type { SponsoredMessage } from "../services/adClient.js";
+import { getTheme } from "../outputStyles/themes.js";
 
 // Single-line sponsored ad area shown between History and Input while a
 // request is in flight. Driven entirely by the parent App — the ad payload
@@ -15,19 +16,32 @@ interface Props {
 }
 
 export const SponsoredLine: React.FC<Props> = ({ ad, earnedUsd }) => {
+  const theme = getTheme();
   if (!ad) return null;
-  const message = ad.message.length > 100 ? `${ad.message.slice(0, 97)}...` : ad.message;
+  const message = ad.message.length > 140 ? `${ad.message.slice(0, 137)}...` : ad.message;
   return (
-    <Box paddingX={1} marginTop={0} flexDirection="column">
+    <Box flexDirection="column" borderStyle="round" borderColor={theme.accent} paddingX={1} marginX={1} marginBottom={1}>
       <Box>
-        <Text dimColor>Sponsored: </Text>
+        <Text color={theme.accent} bold>sponsored</Text>
+        <Text dimColor>  ·  </Text>
+        <Text bold>{ad.sponsorName}</Text>
+        <Text dimColor>  ·  est. credit </Text>
+        <Text>${ad.estimatedCreditUsd.toFixed(3)}</Text>
+      </Box>
+      <Box marginTop={0}>
         <Text>{message}</Text>
-        <Text dimColor> | Press </Text>
-        <Text bold>o</Text>
-        <Text dimColor> to open</Text>
+      </Box>
+      <Box>
+        <Text dimColor>press </Text>
+        <Text color={theme.accent} bold>o</Text>
+        <Text dimColor> to open  ·  </Text>
+        <Text dimColor>{ad.destinationUrl}</Text>
       </Box>
       {earnedUsd && earnedUsd > 0 ? (
-        <Text dimColor>You earned ${earnedUsd.toFixed(3)} in sponsored inference credit.</Text>
+        <Box>
+          <Text color="green">+${earnedUsd.toFixed(3)}</Text>
+          <Text dimColor> sponsored inference credit applied</Text>
+        </Box>
       ) : null}
     </Box>
   );

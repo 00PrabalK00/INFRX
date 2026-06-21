@@ -20,6 +20,13 @@ export interface Config {
   // Persona preset that swaps the system prompt prelude. Built-ins:
   // default | coder | researcher | sysadmin | reviewer.
   persona?: string;
+  // Authentication mode chosen at setup time. Used by adapters to know
+  // whether the API key in auth.json is an InfrenceX key, a third-party
+  // provider key (BYOK), or a custom gateway secret.
+  auth_mode?: "infrencex" | "byok" | "custom";
+  // When auth_mode === "byok", the provider id (anthropic, openai,
+  // groq, together, openrouter, …).
+  byok_provider?: string;
 }
 
 export interface Message {

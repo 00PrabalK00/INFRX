@@ -4,8 +4,17 @@ import type { Config, Session } from "../types/index.js";
 import { StatusBar } from "./StatusBar.js";
 import { History } from "./History.js";
 import { Input } from "./Input.js";
+import { Welcome } from "./Welcome.js";
 import { SponsoredLine, adsEligibleInCurrentEnv } from "./SponsoredLine.js";
-import { openAd, selectAd, verifyAd, type SponsoredMessage } from "../services/adClient.js";
+import {
+  getAdCredits,
+  getAdPreferences,
+  openAd,
+  selectAd,
+  verifyAd,
+  type AdPreferences,
+  type SponsoredMessage,
+} from "../services/adClient.js";
 import { randomUUID } from "node:crypto";
 import { VERSION } from "../utils/paths.js";
 import { SelectDialog, type SelectOption } from "./dialogs/SelectDialog.js";
@@ -16,6 +25,7 @@ import { createSession, listLocalSessions, loadSession, saveSession } from "../s
 import { allocatedModels, selectUsableModel } from "../services/models.js";
 import { findCommand } from "../commands/registry.js";
 import { compactMessagesForHandoff } from "../services/memory.js";
+import { persistUserConfig } from "../services/config.js";
 
 const PERMISSION_PRESETS: Array<{ value: string; label: string; description: string; sandbox: Config["sandbox_mode"]; approval: Config["approval_policy"] }> = [
   { value: "view-only", label: "View only", description: "Read & search files. No writes. No shell.", sandbox: "read-only", approval: "on-request" },
@@ -40,39 +50,19 @@ interface PickerState {
 export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) => {
   const { exit } = useApp();
   const [session, setSession] = useState<Session>(initialSession);
-  const [events, setEvents] = useState<AgentEvent[]>(() => {
-    // ASCII logo + working-with banner. Renders once at startup.
-    // Same vibe as Claude Code / Hermes Agent: who you are, what
-    // you're talking to, where you're operating.
-    const logo = [
-      "  ___        __                       __  __",
-      " |_ _|_ __  / _|_ __ ___ _ __   ___ __\\ \\/ /",
-      "  | || '_ \\| |_| '__/ _ \\ '_ \\ / __/ _ \\\\  / ",
-      "  | || | | |  _| | |  __/ | | | (_|  __//  \\ ",
-      " |___|_| |_|_| |_|  \\___|_| |_|\\___\\___/_/\\_\\",
-    ].join("\n");
-    const info = [
-      `model: ${config.model}`,
-      `workspace: ${config.workspace}`,
-      `sandbox: ${config.sandbox_mode}   approval: ${config.approval_policy}`,
-      `gateway: ${config.gateway}`,
-      `tools: ${toolNames().length} loaded   tip: type @path to attach a file`,
-    ].join("\n");
-    return [
-      { type: "info", text: logo },
-      { type: "info", text: info },
-      { type: "info", text: `/help for commands · /model to switch · /resume to load a past session · Ctrl+C to exit.` },
-    ];
-  });
+  const [events, setEvents] = useState<AgentEvent[]>([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<"idle" | "thinking" | "tool" | "error">("idle");
   const [picker, setPicker] = useState<PickerState | null>(null);
   const [ad, setAd] = useState<SponsoredMessage | null>(null);
   const [adEarned, setAdEarned] = useState<number>(0);
+  const [adPrefs, setAdPrefs] = useState<AdPreferences | null>(null);
+  const [adAvailableUsd, setAdAvailableUsd] = useState<number | null>(null);
   const configRef = useRef(config);
   const sessionRef = useRef(session);
   const activeAdRef = useRef<SponsoredMessage | null>(null);
   const adShownAtRef = useRef<number>(0);
+  const adPrefsRef = useRef<AdPreferences | null>(null);
 
   useEffect(() => {
     configRef.current = config;
@@ -90,6 +80,29 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
         setEvents((prev) => [...prev, { type: "error", text: `startup: ${error.message}` }]);
       }
       if (initialPrompt) await handleSubmit(initialPrompt);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Best-effort ad preferences + credit balance fetch. Drives both UI
+  // hints (Welcome card, StatusBar) and gates whether we even bother
+  // calling /api/my/ads/select per turn.
+  useEffect(() => {
+    if (!adsEligibleInCurrentEnv()) return;
+    (async () => {
+      try {
+        const [prefs, credits] = await Promise.all([
+          getAdPreferences(configRef.current).catch(() => null),
+          getAdCredits(configRef.current).catch(() => null),
+        ]);
+        if (prefs) {
+          adPrefsRef.current = prefs;
+          setAdPrefs(prefs);
+        }
+        if (credits) setAdAvailableUsd(credits.availableUsd);
+      } catch {
+        /* ignore */
+      }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -186,6 +199,9 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
       configRef.current.model = value;
       setSession((prev) => ({ ...prev, model: value }));
       emit({ type: "info", text: `model set to ${value}` });
+      persistUserConfig({ model: value }).catch((error) =>
+        emit({ type: "error", text: `persist model: ${error.message}` }),
+      );
     } else if (kind === "resume") {
       try {
         const next = await loadSession(value, configRef.current.workspace);
@@ -202,7 +218,10 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
         configRef.current.sandbox_mode = preset.sandbox;
         configRef.current.approval_policy = preset.approval;
         setSession((prev) => ({ ...prev }));
-        emit({ type: "info", text: `permissions: ${preset.label} (sandbox=${preset.sandbox}, approval=${preset.approval})` });
+        emit({ type: "info", text: `permissions: ${preset.label} (sandbox=${preset.sandbox}, approval=${preset.approval}) — saved to ~/.infrencex/config.toml` });
+        persistUserConfig({ sandbox_mode: preset.sandbox, approval_policy: preset.approval }).catch((error) =>
+          emit({ type: "error", text: `persist permissions: ${error.message}` }),
+        );
       }
     }
   }
@@ -307,6 +326,17 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
       if (command.name === "memory" && restParts[0] === "clear") {
         await allocatedModels(configRef.current).catch(() => undefined);
       }
+      if (command.name === "ads") {
+        const [prefs, credits] = await Promise.all([
+          getAdPreferences(configRef.current).catch(() => null),
+          getAdCredits(configRef.current).catch(() => null),
+        ]);
+        if (prefs) {
+          adPrefsRef.current = prefs;
+          setAdPrefs(prefs);
+        }
+        if (credits) setAdAvailableUsd(credits.availableUsd);
+      }
     } catch (error: any) {
       captureLogs.push(`error: ${error.message}`);
     } finally {
@@ -331,10 +361,14 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
 
     // Kick off ad selection in parallel with the agent run. The selection
     // service is bounded to 100 ms server-side; even if it stalls beyond
-    // that, the inference is already underway.
+    // that, the inference is already underway. Skip entirely when the
+    // user has disabled sponsored inference server-side — saves a round
+    // trip per turn and respects the preference even before the server
+    // would have refused the request.
     const adRequestId = randomUUID();
-    if (adsEligibleInCurrentEnv()) {
-      void selectAd(configRef.current, adRequestId, "1.0.0").then((picked) => {
+    const adsAllowed = adsEligibleInCurrentEnv() && adPrefsRef.current?.enabled !== false;
+    if (adsAllowed) {
+      void selectAd(configRef.current, adRequestId, VERSION).then((picked) => {
         if (!picked) return;
         activeAdRef.current = picked;
         adShownAtRef.current = Date.now();
@@ -367,7 +401,7 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
       // Verify the impression once it's been on screen long enough. The
       // server enforces the same minimum visibility, so any race here just
       // rejects rather than over-crediting.
-      const currentAd = activeAdRef.current;
+      const currentAd = activeAdRef.current as SponsoredMessage | null;
       if (currentAd) {
         const visibleMs = Date.now() - adShownAtRef.current;
         const waitMore = Math.max(0, currentAd.minimumVisibleMs - visibleMs);
@@ -383,6 +417,9 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
               type: "info",
               text: `You earned $${result.creditedUsd.toFixed(3)} in sponsored inference credit.`,
             });
+            getAdCredits(configRef.current)
+              .then((credits) => setAdAvailableUsd(credits.availableUsd))
+              .catch(() => undefined);
           }
           // Keep the ad on screen until the verify call returns so users see
           // both the line and the earned message together.
@@ -395,9 +432,20 @@ export const App: React.FC<Props> = ({ config, initialSession, initialPrompt }) 
     }
   }
 
+  const hasConversation = events.some((event) => event.type === "user" || event.type === "assistant");
+
   return (
     <Box flexDirection="column">
-      <StatusBar config={configRef.current} session={session} status={status} />
+      <StatusBar
+        config={configRef.current}
+        session={session}
+        status={status}
+        adsEnabled={adPrefs?.enabled ?? null}
+        adAvailableUsd={adAvailableUsd}
+      />
+      {hasConversation ? null : (
+        <Welcome config={configRef.current} adPrefs={adPrefs} adAvailableUsd={adAvailableUsd} />
+      )}
       <History events={events} />
       <SponsoredLine ad={ad} earnedUsd={adEarned} />
       {picker ? (

@@ -2,7 +2,7 @@ import path from "node:path";
 import { realpath } from "node:fs/promises";
 import process from "node:process";
 import { CONFIG_FILE, TRUST_FILE } from "../utils/paths.js";
-import { readJson, readToml } from "./storage.js";
+import { readJson, readToml, writeToml } from "./storage.js";
 import type { Config } from "../types/index.js";
 
 export const DEFAULT_CONFIG: Omit<Config, "workspace" | "project_trusted"> = {
@@ -63,4 +63,20 @@ export async function loadConfig(options: Record<string, string | boolean> = {})
   };
   validateConfig(config);
   return config;
+}
+
+// Merge `updates` into the user-level config file. Preserves existing
+// keys (project config, env, and CLI flags still win at load time, but
+// this is the level the user can edit). Used by interactive pickers
+// (e.g. /permissions, /model) so the choice survives restart.
+export async function persistUserConfig(updates: Partial<Config>): Promise<void> {
+  const current = await readToml(CONFIG_FILE);
+  const merged: Record<string, string | number | boolean> = { ...current };
+  for (const [key, value] of Object.entries(updates)) {
+    if (value === undefined) continue;
+    if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+      merged[key] = value;
+    }
+  }
+  await writeToml(CONFIG_FILE, merged);
 }

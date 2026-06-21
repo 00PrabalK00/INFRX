@@ -1,5 +1,6 @@
 import type { ToolModule } from "../types/index.js";
 import { commandLooksDangerous, commandNeedsEscalation, sandboxedCommand } from "../services/sandbox.js";
+import { commandViolation, loadProjectRules } from "../services/projectRules.js";
 
 async function askApproval(ctx: { rl?: import("node:readline/promises").Interface; interactive?: boolean }, question: string): Promise<boolean> {
   if (!ctx.interactive || !ctx.rl) return false;
@@ -18,6 +19,11 @@ export const runCommandTool: ToolModule = {
   async run(input, ctx) {
     const command = String(input.command ?? "").trim();
     if (!command) throw new Error("Command is empty.");
+    const rules = await loadProjectRules(ctx.config.workspace).catch(() => null);
+    if (rules) {
+      const violation = commandViolation(rules, command);
+      if (violation) throw new Error(`run_command: refused — matches forbidden_commands rule "${violation}".`);
+    }
     const escalation = commandNeedsEscalation(command);
     const needsApproval = ctx.config.approval_policy === "untrusted" || escalation || commandLooksDangerous(command);
     let approved = false;

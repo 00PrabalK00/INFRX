@@ -1,4 +1,5 @@
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { HOME_DIR, SESSION_DIR } from "../utils/paths.js";
 import { parseToml } from "../utils/text.js";
 
@@ -18,6 +19,15 @@ export async function readToml(file: string): Promise<Record<string, string | nu
     if (error?.code === "ENOENT") return {};
     throw error;
   }
+}
+
+export async function writeToml(file: string, record: Record<string, string | number | boolean>): Promise<void> {
+  await mkdir(path.dirname(file), { recursive: true, mode: 0o700 });
+  const lines = Object.entries(record).map(([key, value]) => {
+    if (typeof value === "string") return `${key} = ${JSON.stringify(value)}`;
+    return `${key} = ${String(value)}`;
+  });
+  await writeFile(file, lines.join("\n") + "\n", { mode: 0o600 });
 }
 
 export async function ensureHome(): Promise<void> {

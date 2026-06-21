@@ -1,25 +1,33 @@
 import type { ToolModule } from "../types/index.js";
 import { cancelSubagent, getSubagent, listSubagents, spawnSubagent, waitSubagent } from "../agents/subagent.js";
+import { modelForRole, type AgentRole } from "../services/modelRouter.js";
+
+const ROLE_VALUES: AgentRole[] = [
+  "default", "planner", "retriever", "implementer", "tester", "reviewer", "documenter", "security",
+];
 
 export const spawnAgentTool: ToolModule = {
   name: "spawn_agent",
-  description: "Spawn a parallel read-only subagent to investigate a focused question. Returns an agent_id; use wait_agent to collect the result.",
+  description: "Spawn a parallel subagent. Pass `role` to route to a specialized model (planner/retriever/implementer/tester/reviewer/documenter/security). Returns an agent_id; use wait_agent to collect the result.",
   schema: {
     type: "object",
     required: ["task"],
     properties: {
       task: { type: "string", description: "Self-contained task description for the subagent." },
-      model: { type: "string", description: "Optional model id; defaults to the parent's current model." },
+      model: { type: "string", description: "Explicit model id override. Wins over `role`." },
+      role: { type: "string", enum: ROLE_VALUES, description: "Agent role; routed via the model router (see /route)." },
       read_only: { type: "boolean", description: "When false, the subagent may write files and run shell commands. Default true." },
     },
   },
   async run(input, ctx) {
+    const role = (typeof input.role === "string" ? input.role : "default") as AgentRole;
+    const routedModel = input.model ? String(input.model) : modelForRole(ctx.config, role);
     const id = await spawnSubagent(ctx.config, {
       task: String(input.task ?? "").trim(),
-      model: input.model ? String(input.model) : undefined,
+      model: routedModel,
       readOnly: input.read_only !== false,
     });
-    return JSON.stringify({ agent_id: id, status: "running" });
+    return JSON.stringify({ agent_id: id, status: "running", role, model: routedModel });
   },
 };
 

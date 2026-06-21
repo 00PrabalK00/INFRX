@@ -12,8 +12,14 @@ import { registerTool, toolNames } from "./tools/registry.js";
 import { App } from "./components/App.js";
 import { loadSkills, skillsToCommands } from "./skills/loader.js";
 import { loadPlugins } from "./plugins/loader.js";
+import { bootstrapSkills } from "./services/skillsBootstrap.js";
 
 async function bootstrapExtensions(workspace: string): Promise<void> {
+  // Ensure default skill library (caveman/graphify/gitnexus + Karpathy
+  // pack) is staged before we enumerate skills, so the agent has them
+  // available without the user copying anything in by hand. Best-effort:
+  // the bootstrap swallows network errors so offline boots keep working.
+  await bootstrapSkills({ offline: process.env.INFRENCEX_OFFLINE === "1" }).catch(() => undefined);
   const [skills, plugins] = await Promise.all([loadSkills(workspace), loadPlugins()]);
   for (const command of skillsToCommands(skills)) registerCommand(command);
   for (const plugin of plugins) {

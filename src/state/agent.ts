@@ -22,7 +22,24 @@ function approxBytes(messages: { content: string; tool_calls?: unknown }[]): num
   return total;
 }
 
-function autoCompact(session: { messages: any[] }, emit: (e: any) => void) {
+async function rehydratePinnedFiles(workspace: string, pinned: string[] | undefined): Promise<string> {
+  if (!pinned || !pinned.length) return "";
+  const fs = await import("node:fs/promises");
+  const pathMod = await import("node:path");
+  const parts: string[] = [];
+  for (const rel of pinned.slice(0, 12)) {
+    try {
+      const abs = pathMod.resolve(workspace, rel);
+      const text = await fs.readFile(abs, "utf8");
+      parts.push(`--- ${rel} ---\n${text.length > 8000 ? text.slice(0, 8000) + "\n[truncated]" : text}`);
+    } catch {
+      parts.push(`--- ${rel} ---\n[unreadable]`);
+    }
+  }
+  return parts.join("\n\n");
+}
+
+async function autoCompact(session: { messages: any[]; workspace?: string }, emit: (e: any) => void) {
   if (session.messages.length < 12) return;
   const size = approxBytes(session.messages);
   if (size < AUTO_COMPACT_BYTES) return;
@@ -32,6 +49,29 @@ function autoCompact(session: { messages: any[] }, emit: (e: any) => void) {
   const kept: any[] = [];
   if (head) kept.push(head);
   kept.push({ role: "system", content: `[auto-compacted earlier conversation]\n${summary}` });
+
+  // Rehydrate any pinned files from any active task in this workspace.
+  // Pulling files back in after a compaction is the goal's "rehydrate
+  // important files when needed" — without it the agent loses critical
+  // detail every time the conversation summarizes.
+  try {
+    if (session.workspace) {
+      const { listTasks, loadTask, setLastSummary } = await import("../services/taskStore.js");
+      const open = await listTasks({ workspace: session.workspace, limit: 5 });
+      const active = open.find((entry) => entry.status === "in_progress" || entry.status === "open" || entry.status === "blocked");
+      if (active) {
+        const task = await loadTask(active.id);
+        const rehydrated = await rehydratePinnedFiles(session.workspace, task?.pinned_files);
+        if (rehydrated) {
+          kept.push({ role: "system", content: `[rehydrated pinned files for task ${active.id.slice(0, 8)}]\n${rehydrated}` });
+        }
+        await setLastSummary(active.id, summary).catch(() => undefined);
+      }
+    }
+  } catch {
+    // ignore — compaction must never block the loop
+  }
+
   if (lastUser) kept.push(lastUser);
   session.messages = kept;
   emit({ type: "info", text: `auto-compacted: ${size.toLocaleString()} bytes → ${approxBytes(kept).toLocaleString()} bytes` });
@@ -65,7 +105,7 @@ export async function runAgent(
 
   for (let turn = 0; turn < MAX_AGENT_TURNS; turn += 1) {
     emit({ type: "info", text: turn === 0 ? "Working..." : "Continuing..." });
-    autoCompact(session, emit);
+    await autoCompact(session, emit);
     const recent = session.messages.length <= 90
       ? session.messages
       : [session.messages[0]!, ...session.messages.slice(-89)];

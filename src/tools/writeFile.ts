@@ -3,6 +3,7 @@ import path from "node:path";
 import type { ToolModule } from "../types/index.js";
 import { resolveToolPath } from "./paths.js";
 import { previewDiff } from "../utils/diff.js";
+import { loadProjectRules, pathViolation } from "../services/projectRules.js";
 
 async function askApproval(
   ctx: { rl?: import("node:readline/promises").Interface; interactive?: boolean },
@@ -29,6 +30,11 @@ export const writeFileTool: ToolModule = {
     if (ctx.config.sandbox_mode === "read-only") throw new Error("File writes are disabled in read-only mode.");
     const target = await resolveToolPath(ctx.config, input.path, true);
     const rel = path.relative(ctx.config.workspace, target);
+    const rules = await loadProjectRules(ctx.config.workspace).catch(() => null);
+    if (rules) {
+      const violation = pathViolation(rules, rel);
+      if (violation) throw new Error(`write_file: refused — ${rel} matches forbidden_paths rule "${violation}".`);
+    }
     let priorContent = "";
     try { priorContent = await readFile(target, "utf8"); } catch {}
     if (ctx.config.approval_policy === "untrusted") {
@@ -55,6 +61,11 @@ export const replaceInFileTool: ToolModule = {
     if (ctx.config.sandbox_mode === "read-only") throw new Error("File writes are disabled in read-only mode.");
     const target = await resolveToolPath(ctx.config, input.path, true);
     const rel = path.relative(ctx.config.workspace, target);
+    const rules = await loadProjectRules(ctx.config.workspace).catch(() => null);
+    if (rules) {
+      const violation = pathViolation(rules, rel);
+      if (violation) throw new Error(`replace_in_file: refused — ${rel} matches forbidden_paths rule "${violation}".`);
+    }
     const content = await readFile(target, "utf8");
     const occurrences = content.split(input.old_text).length - 1;
     if (occurrences !== 1) throw new Error(`Expected old_text exactly once, found ${occurrences} occurrences.`);
