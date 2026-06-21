@@ -27,6 +27,106 @@ interface BuiltinSkill {
 
 const BUILTIN_SKILLS: BuiltinSkill[] = [
   {
+    name: "code-review",
+    body: `# code-review
+Review the current diff (staged + unstaged) and report correctness bugs, security issues, regressions and obvious simplifications.
+
+## How to run
+1. Run git_diff (unstaged) and git_diff {"staged": true}.
+2. For each modified file, repo_dependencies + read_file to load callers/callees.
+3. Run verify_typecheck, verify_lint and verify_test (skip stages that don't apply).
+4. Emit findings as: \`path:line  severity  problem. suggested fix.\`
+5. Skip stylistic nits unless they change meaning.
+
+## Severity ladder
+- blocker  : will break prod or corrupt data
+- major    : likely bug, missing test coverage on a risky path
+- minor    : nit that still has signal
+
+## Exit
+End with PASS / FAIL / NEEDS-CHANGES + one-line rationale.
+`,
+  },
+  {
+    name: "debug",
+    body: `# debug
+Investigate an error, form hypotheses, and validate the fix.
+
+## How to run
+1. Capture the failing command or error. Reproduce with task_env_exec.
+2. Pull the stack trace + nearby logs (read_file, search_files, http_fetch on a log endpoint if connected).
+3. List 2-3 hypotheses ranked by likelihood. State what evidence would confirm each.
+4. For the top hypothesis: read the suspect file(s) end-to-end, then patch via apply_patch or ast_replace_function_body.
+5. Verify with verify_test (or the smallest repro). Record verification via task_update.
+6. If failure persists, return to step 3 with the new evidence — never trust a single hypothesis.
+`,
+  },
+  {
+    name: "run-app",
+    body: `# run-app
+Start the project's app and verify it actually launches.
+
+## How to run
+1. Detect the runner (package.json scripts, Cargo.toml, go.mod, …).
+2. Pick the dev entrypoint: \`npm run dev\`, \`pnpm dev\`, \`bun dev\`, \`cargo run\`, …
+3. Launch via run_command with a moderate timeout. Capture the first 60 seconds of stdout/stderr.
+4. If the app exposes an HTTP port, browser_check it. Report title, console errors, page errors.
+5. If the app is a CLI, run the standard smoke command (e.g. \`--help\`).
+6. Stop the process cleanly. Report PASS/FAIL with the captured evidence.
+`,
+  },
+  {
+    name: "verify",
+    body: `# verify
+Confirm a change works through the project's own checks.
+
+## How to run
+1. verify_all { continue_on_fail: true } — sweep typecheck/test/lint/build.
+2. For frontend changes also run browser_check on the dev URL.
+3. For backend changes, http_fetch the canonical health endpoint.
+4. Record every result via task_update kind="verification".
+5. The win condition is the repo proving the change. Do not declare success without a passing verification.
+`,
+  },
+  {
+    name: "simplify",
+    body: `# simplify
+Refactor for clarity without behavior change.
+
+## How to run
+1. semantic_search the target concept; load the smallest enclosing module.
+2. Make changes via ast_rename_symbol / ast_replace_function_body / apply_patch (minimal diffs).
+3. Run verify_test after every cluster of related edits. Roll back via checkpoint_rewind if a test that previously passed now fails.
+4. Output: a short bullet list of what got simpler and why.
+`,
+  },
+  {
+    name: "onboarding",
+    body: `# onboarding
+Produce a ramp-up guide for a new engineer joining this repo.
+
+## How to run
+1. repo_recent_edits + git_log to identify the active areas of code.
+2. read_file on AGENTS.md / CLAUDE.md / README — distill the team conventions.
+3. repo_symbols to enumerate the top-level modules and what each is for.
+4. Identify the canonical test, build and run commands (use verify autodetect output).
+5. Produce a single markdown document with: how to set up, where to start reading, the riskiest areas, the team's coding style, and the verification rituals.
+`,
+  },
+  {
+    name: "release-notes",
+    body: `# release-notes
+Turn recent commits into user-facing release notes.
+
+## How to run
+1. git_log {"limit": 50} since the last tag (find via git_show / git_log).
+2. Group commits by user-visible theme (features / fixes / perf / docs / chore).
+3. Drop pure-chore + dependency-bump commits unless they affect behavior.
+4. For each kept commit, write one line in plain language oriented at the user, not the developer.
+5. Emit the result as markdown with Added / Fixed / Changed / Removed sections.
+`,
+  },
+  {
     name: "caveman",
     body: `# caveman
 Ultra-compressed communication mode. Cut token usage ~75% by speaking like a caveman while keeping full technical accuracy.

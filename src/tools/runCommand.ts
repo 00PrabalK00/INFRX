@@ -24,6 +24,11 @@ export const runCommandTool: ToolModule = {
       const violation = commandViolation(rules, command);
       if (violation) throw new Error(`run_command: refused — matches forbidden_commands rule "${violation}".`);
     }
+    if (process.platform === "win32") {
+      const { classifyPowerShellCommand } = await import("../services/windowsSafety.js");
+      const hit = classifyPowerShellCommand(command);
+      if (hit) throw new Error(`run_command: refused PowerShell danger — ${hit.reason} (matches /${hit.rule}/).`);
+    }
     const escalation = commandNeedsEscalation(command);
     const needsApproval = ctx.config.approval_policy === "untrusted" || escalation || commandLooksDangerous(command);
     let approved = false;

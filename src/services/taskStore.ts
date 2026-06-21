@@ -113,6 +113,18 @@ export async function createTask(input: { workspace: string; goal: string; sessi
   };
   await saveTask(task);
   await audit({ task_id: task.id, actor: input.session_id ?? "system", action: "task.created", data: { goal: input.goal, risk: task.risk } });
+  try {
+    const { dispatch } = await import("./hooks.js");
+    await dispatch({
+      event: "task_created",
+      workspace: input.workspace,
+      session_id: input.session_id,
+      task_id: task.id,
+      meta: { goal: input.goal, risk: task.risk },
+    });
+  } catch {
+    /* swallow */
+  }
   return task;
 }
 

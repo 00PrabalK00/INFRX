@@ -14,11 +14,13 @@ import { statusCommand, costCommand, clearCommand, exitCommand, compactCommand, 
 import { syncCommand } from "./sync.js";
 import { agentsCommand } from "./agents.js";
 import { initCommand, themeCommand } from "./init.js";
-import { skillsCommand, pluginsCommand } from "./skills.js";
+import { skillsCommand } from "./skills.js";
 import { adsCommand } from "./ads.js";
 import { personaCommand, planCommand } from "./persona.js";
 import { tasksCommand } from "./tasks.js";
 import { routeCommand } from "./route.js";
+import { checkpointsCommand, effortCommand, goalCommand, hooksCommand, permissionsListCommand, recapCommand } from "./extras.js";
+import { bridgeCommand, eventsCommand, pluginsCommand, scheduleCommand, sessionsCommand, usageCommand } from "./automation.js";
 
 const BUILT_IN_COMMANDS: CommandModule[] = [
   helpCommand,
@@ -52,6 +54,18 @@ const BUILT_IN_COMMANDS: CommandModule[] = [
   planCommand,
   tasksCommand,
   routeCommand,
+  hooksCommand,
+  permissionsListCommand,
+  checkpointsCommand,
+  recapCommand,
+  goalCommand,
+  effortCommand,
+  sessionsCommand,
+  usageCommand,
+  pluginsCommand,
+  scheduleCommand,
+  bridgeCommand,
+  eventsCommand,
 ];
 
 export const COMMANDS: CommandModule[] = [...BUILT_IN_COMMANDS];

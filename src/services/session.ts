@@ -76,7 +76,7 @@ ${config.tool_protocol === "text" ? textToolInstructionsBlock(toolNames) : ""}
 ${instructions ? `\nProject instructions:\n${instructions}` : ""}
 ${rules && rules.prose ? `\nProject rules (loaded from ${rules.sources.join(", ")}):\n${rules.prose}` : ""}
 ${memoryBlock ? `\nRecent project memory (most recent first):\n${memoryBlock}` : ""}`;
-  return {
+  const session: Session = {
     id: randomUUID(),
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
@@ -85,6 +85,14 @@ ${memoryBlock ? `\nRecent project memory (most recent first):\n${memoryBlock}` :
     messages: [{ role: "system", content: system }],
     receipts: [],
   };
+  // Fire session_start hook (best-effort, never blocks session creation).
+  try {
+    const { dispatch } = await import("./hooks.js");
+    await dispatch({ event: "session_start", workspace: config.workspace, session_id: session.id });
+  } catch {
+    /* swallow */
+  }
+  return session;
 }
 
 export async function saveSession(session: Session): Promise<void> {

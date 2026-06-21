@@ -13,6 +13,9 @@ import { App } from "./components/App.js";
 import { loadSkills, skillsToCommands } from "./skills/loader.js";
 import { loadPlugins } from "./plugins/loader.js";
 import { bootstrapSkills } from "./services/skillsBootstrap.js";
+import { loadAllClaudeStylePlugins } from "./services/claudePlugins.js";
+import type { SkillFile } from "./skills/loader.js";
+import { configureTelemetry, emit as emitTelemetry } from "./services/telemetry.js";
 
 async function bootstrapExtensions(workspace: string): Promise<void> {
   // Ensure default skill library (caveman/graphify/gitnexus + Karpathy
@@ -20,11 +23,28 @@ async function bootstrapExtensions(workspace: string): Promise<void> {
   // available without the user copying anything in by hand. Best-effort:
   // the bootstrap swallows network errors so offline boots keep working.
   await bootstrapSkills({ offline: process.env.INFRENCEX_OFFLINE === "1" }).catch(() => undefined);
-  const [skills, plugins] = await Promise.all([loadSkills(workspace), loadPlugins()]);
-  for (const command of skillsToCommands(skills)) registerCommand(command);
+  const [skills, plugins, claudePlugins] = await Promise.all([
+    loadSkills(workspace),
+    loadPlugins(),
+    loadAllClaudeStylePlugins(workspace).catch(() => []),
+  ]);
+  // Skills first (allow Claude-style plugin skills to shadow / extend).
+  const skillsByName = new Map<string, SkillFile>();
+  for (const skill of skills) skillsByName.set(skill.name, skill);
+  for (const plugin of claudePlugins) {
+    for (const skill of plugin.skills) {
+      skillsByName.set(skill.name, { name: skill.name, description: skill.description, body: skill.body, source: skill.source });
+    }
+  }
+  for (const command of skillsToCommands([...skillsByName.values()])) registerCommand(command);
+  // Plugin-provided commands + tools (esm plugins).
   for (const plugin of plugins) {
     for (const command of plugin.commands ?? []) registerCommand(command);
     for (const tool of plugin.tools ?? []) registerTool(tool);
+  }
+  // Claude-format plugin commands (markdown prompts injected as user msgs).
+  for (const plugin of claudePlugins) {
+    for (const command of plugin.commands) registerCommand(command);
   }
 }
 
@@ -55,6 +75,8 @@ async function startInteractive(initialPrompt: string, options: Record<string, s
 
 async function main(argv: string[] = process.argv.slice(2)): Promise<void> {
   await ensureHome();
+  configureTelemetry({});
+  emitTelemetry({ kind: "session.start" });
   const { positional, options } = parseArguments(argv);
   const head = positional[0] ?? "";
 

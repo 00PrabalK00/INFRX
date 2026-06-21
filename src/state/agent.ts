@@ -178,13 +178,15 @@ export async function runAgent(
 
     for (const call of calls) {
       emit({ type: "info", text: `tool: ${call.function.name}` });
+      const toolStart = Date.now();
       let output: string;
+      let status: "ok" | "fail" = "ok";
+      let parsedInput: unknown = {};
       try {
         const tool = TOOL_INDEX[call.function.name];
         if (!tool) throw new Error(`Unknown tool: ${call.function.name}`);
-        let input: unknown;
         try {
-          input = JSON.parse(call.function.arguments || "{}");
+          parsedInput = JSON.parse(call.function.arguments || "{}");
         } catch (parseErr) {
           throw new Error(
             `arguments not valid JSON. Re-emit the call with a strict JSON object that matches the schema: ` +
@@ -194,16 +196,62 @@ export async function runAgent(
         // Hermes-style schema validation BEFORE execution. Bad calls
         // never touch the filesystem / network. The error message is
         // structured so the model can self-correct on the next turn.
-        const violations = validateAgainstSchema(input, tool.schema, "$");
+        const violations = validateAgainstSchema(parsedInput, tool.schema, "$");
         if (violations.length) {
           throw new Error(
             `arguments failed schema validation for ${tool.name}:\n${formatErrors(violations)}\n` +
             `Schema: ${JSON.stringify(tool.schema)}`,
           );
         }
-        output = await tool.run(input as any, { config, rl: options.rl, interactive: options.interactive });
+        // Permission rule evaluation + pre_tool hooks. Either can block.
+        const { evaluatePermission } = await import("../services/permissions.js");
+        const permission = await evaluatePermission(config, {
+          tool: tool.name,
+          input: parsedInput as Record<string, unknown>,
+        });
+        if (permission.decision === "deny") {
+          throw new Error(`permission denied for ${tool.name}: ${permission.reason}`);
+        }
+        const { dispatch } = await import("../services/hooks.js");
+        const pre = await dispatch({
+          event: "pre_tool",
+          workspace: config.workspace,
+          tool: tool.name,
+          input: parsedInput as Record<string, unknown>,
+          session_id: session.id,
+        });
+        if (pre.blocked) throw new Error(pre.reason ?? `pre_tool hook blocked ${tool.name}`);
+        output = await tool.run(parsedInput as any, { config, rl: options.rl, interactive: options.interactive });
       } catch (error: any) {
         output = `ERROR: ${error.message}`;
+        status = "fail";
+      }
+      try {
+        const { dispatch } = await import("../services/hooks.js");
+        await dispatch({
+          event: "post_tool",
+          workspace: config.workspace,
+          tool: call.function.name,
+          input: parsedInput as Record<string, unknown>,
+          output: output.slice(0, 4_000),
+          status,
+          session_id: session.id,
+        });
+      } catch {
+        /* hooks must never break the loop */
+      }
+      try {
+        const { emit: emitTelemetry } = await import("../services/telemetry.js");
+        emitTelemetry({
+          kind: status === "ok" ? "tool.call" : "tool.error",
+          session_id: session.id,
+          workspace: config.workspace,
+          duration_ms: Date.now() - toolStart,
+          ok: status === "ok",
+          attrs: { tool: call.function.name },
+        });
+      } catch {
+        /* telemetry is fire-and-forget */
       }
       emit({ type: "tool", text: `${call.function.name}: ${output.slice(0, 200)}` });
       session.messages.push(

@@ -27,6 +27,10 @@ export interface Config {
   // When auth_mode === "byok", the provider id (anthropic, openai,
   // groq, together, openrouter, …).
   byok_provider?: string;
+  // Reasoning effort. low → cheap/fast, medium → default,
+  // high/max → larger reasoning budget. Adapters can map this to
+  // provider-specific knobs.
+  effort?: "low" | "medium" | "high" | "max";
 }
 
 export interface Message {
