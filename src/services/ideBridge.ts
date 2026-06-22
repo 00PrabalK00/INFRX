@@ -116,8 +116,12 @@ async function dispatch(method: string, params: any, config: Config): Promise<an
       if (!target) throw new Error("path is required");
       const abs = path.isAbsolute(target) ? target : path.join(config.workspace, target);
       const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open";
-      try { spawn(opener, [abs], { detached: true, stdio: "ignore" }).unref(); return { ok: true, path: abs }; }
-      catch (error: any) { return { ok: false, error: error.message }; }
+      try {
+        const proc = spawn(opener, [abs], { detached: true, stdio: "ignore" });
+        proc.on("error", () => undefined);
+        proc.unref();
+        return { ok: true, path: abs };
+      } catch (error: any) { return { ok: false, error: error.message }; }
     }
     default:
       throw new Error(`unknown method ${method}`);

@@ -109,9 +109,16 @@ export async function openAd(config: Config, ad: SponsoredMessage): Promise<void
   // Launch the destination URL in the user's default browser, best-effort.
   try {
     const { default: child } = await import("node:child_process");
-    const opener =
-      process.platform === "darwin" ? "open" : process.platform === "win32" ? "start" : "xdg-open";
-    child.spawn(opener, [ad.destinationUrl], { detached: true, stdio: "ignore" }).unref();
+    const isWsl = process.platform === "linux" && (process.env.WSL_INTEROP || process.env.WSL_DISTRO_NAME);
+    let opener: string;
+    let args: string[];
+    if (process.platform === "darwin") { opener = "open"; args = [ad.destinationUrl]; }
+    else if (process.platform === "win32") { opener = "cmd"; args = ["/c", "start", "", ad.destinationUrl]; }
+    else if (isWsl) { opener = "cmd.exe"; args = ["/c", "start", "", ad.destinationUrl]; }
+    else { opener = "xdg-open"; args = [ad.destinationUrl]; }
+    const proc = child.spawn(opener, args, { detached: true, stdio: "ignore" });
+    proc.on("error", () => undefined);
+    proc.unref();
   } catch {
     /* fall back to a printed URL */
   }

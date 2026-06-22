@@ -6,16 +6,25 @@ import { getApiKey, readSecret, saveApiKey, clearApiKey } from "../services/auth
 import { pollDeviceLogin, startDeviceLogin } from "../bridge/device.js";
 
 function openInBrowser(url: string): void {
-  const opener =
-    process.platform === "darwin" ? "open" :
-    process.platform === "win32" ? "cmd" :
-    "xdg-open";
-  const args = process.platform === "win32" ? ["/c", "start", "", url] : [url];
+  // Pick the best opener for the host. WSL: cmd.exe + start so the URL
+  // opens in the Windows browser instead of failing on missing xdg-open.
+  const isWsl = process.platform === "linux" && /microsoft|wsl/i.test(process.env.WSL_DISTRO_NAME ?? process.env.WSL_INTEROP ?? "" + (process.env.PATH ?? ""));
+  let opener: string;
+  let args: string[];
+  if (process.platform === "darwin") { opener = "open"; args = [url]; }
+  else if (process.platform === "win32") { opener = "cmd"; args = ["/c", "start", "", url]; }
+  else if (isWsl) { opener = "cmd.exe"; args = ["/c", "start", "", url]; }
+  else { opener = "xdg-open"; args = [url]; }
   try {
     const child = spawn(opener, args, { detached: true, stdio: "ignore", windowsHide: true });
+    // spawn(2) errors arrive ASYNCHRONOUSLY as 'error' events. Without
+    // a listener they crash the whole CLI ("Unhandled 'error' event").
+    // We always have the URL printed above, so this listener is a
+    // silent fallback.
+    child.on("error", () => undefined);
     child.unref();
   } catch {
-    // Fall through; the URL is also printed.
+    // Synchronous spawn failure (rare).
   }
 }
 
